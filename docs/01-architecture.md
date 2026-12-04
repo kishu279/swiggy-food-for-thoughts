@@ -1,0 +1,177 @@
+# 01 — Architecture and Contracts
+
+These are the contracts the agent must not deviate from. If one must change, stop and ask (see `AGENTS.md` §8), then update this file in the same commit as the code.
+
+## 1. Repo layout
+
+```
+campus-drop/
+  AGENTS.md
+  .nvmrc  .npmrc  pnpm-workspace.yaml  package.json  pnpm-lock.yaml
+  docker-compose.yml               # postgres + redis only
+  scripts/
+    check-pins.mjs                 # fails on ^ ~ * latest next
+    impact.ts                      # reproduces docs/05 numbers
+    simulate.ts                    # seeded scenario runner
+  docs/                            # 01..05 + backlog.md
+  packages/shared/src/
+    schemas/                       # zod: orders, slots, groups, events, risk
+    state-machine.ts               # transition table + transition()
+    events.ts                      # socket event names and payload schemas
+    errors.ts                      # DomainError + codes
+  apps/api/src/
+    config.ts  clock.ts  rng.ts  logger.ts
+    http/                          # routes, middleware, error mapper
+    domain/                        # orders, slots, groups, dispatch (pure where possible)
+    risk/                          # score.ts, actions.ts, llm.ts, job.ts
+    qr/                            # token.ts
+    swiggy/                        # port.ts, mock.ts, mcp.ts
+    realtime/                      # socket server, rooms
+    db/                            # prisma client, repositories
+  apps/api/prisma/schema.prisma  seed.ts
+  apps/web/src/
+    routes/                        # student, rider, hub
+    lib/                           # api client, socket client (types from shared)
+```
+
+## 2. Data model (Postgres, Prisma)
+
+| Table | Key fields | Notes |
+|---|---|---|
+| `Campus` | id, name | One row in seed |
+| `Hub` | id, campusId, name, lat, lng, capacityPerSlot | Gate, hostel lobby, library |
+| `Slot` | id, hubId, startsAt, endsAt, capacity | Capacity is the hard cap for F3 |
+| `Order` | id, studentId, hubId, slotId, groupId?, pickupMode, status, swiggyOrderRef, createdAt, readyAt?, pickedUpAt? | `status` only changes via `transition()` |
+| `Group` | id, hubId, slotId, status | Unique on `(hubId, slotId)` |
+| `GroupMember` | groupId, orderId | Unique on `orderId` |
+| `PickupToken` | id, orderId, nonce, expiresAt, usedAt? | Unique on `orderId`; single use |
+| `RiskEvent` | id, orderId, score, factors(json), action, at | Audit trail for F4 |
+| `Feedback` | id, orderId, rating(1-5), tag?, note? | One per order |
+| `MetricEvent` | id, type, orderId?, valueNum?, at | Feeds the impact model |
+
+Indexes required: `Order(slotId)`, `Order(groupId)`, `Order(status, slotId)`, `PickupToken(orderId)`, `MetricEvent(type, at)`.
+
+## 3. Order state machine (single source of truth)
+
+```
+CREATED  --confirm-->      CONFIRMED
+CONFIRMED --assign-->      ASSIGNED
+ASSIGNED --arrive_hub-->   AT_HUB
+AT_HUB   --mark_ready-->   READY
+READY    --pickup-->       PICKED_UP        (terminal)
+READY    --flag_failed-->  FAILED_PICKUP
+FAILED_PICKUP --redirect-> REDIRECTED       (terminal for this order; spawns a new hub/slot assignment record)
+CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
+```
+
+- Defined as a `const` table in `packages/shared/src/state-machine.ts`.
+- `transition(order, event, ctx)` returns the new status or throws `DomainError('ILLEGAL_TRANSITION')`.
+- Every legal and every illegal pair is covered by a test (see test ID `U-SM-*`).
+- Each successful transition writes a `MetricEvent` and emits `order.status`.
+
+## 4. HTTP API surface
+
+| Method + path | Role | Purpose | Success | Errors |
+|---|---|---|---|---|
+| `POST /auth/demo` | any | Set role cookie | 204 | 400 |
+| `GET /hubs` | student | List hubs | 200 | |
+| `GET /slots?hubId=` | student | Slots with remaining capacity | 200 | 400 |
+| `POST /orders` | student | Create order (hub, slot, pickupMode) | 201 | 409 `SLOT_FULL`, 400 |
+| `GET /orders/:id` | student | Order detail | 200 | 404 |
+| `POST /groups/:id/join` | student | Join/confirm group membership | 200 | 404, 409 |
+| `GET /groups/:id` | student | Group state and members count | 200 | 404 |
+| `POST /rider/groups/:id/arrive` | rider | `ASSIGNED → AT_HUB` for all in group | 200 | 409 |
+| `POST /hub/orders/:id/ready` | hub | `AT_HUB → READY`, issues QR token | 200 | 409 |
+| `GET /orders/:id/qr` | student | Current token payload for QR render | 200 | 404, 410 |
+| `POST /hub/scan` | hub | Verify token and `READY → PICKED_UP` | 200 | 409 `TOKEN_USED`, 410 `TOKEN_EXPIRED`, 400 `TOKEN_INVALID` |
+| `POST /feedback` | student | Rate pickup | 201 | 409 |
+| `GET /metrics/summary` | any | Aggregated counts | 200 | |
+
+All request and response bodies are zod schemas exported from `packages/shared`.
+Error body is always `{ code: string, message: string }`.
+
+## 5. Realtime contract (Socket.io)
+
+- Namespace `/`, auth via the demo cookie.
+- Rooms: `group:{groupId}`, `order:{orderId}`, `hub:{hubId}`.
+- Server → client events (payloads are zod schemas in `events.ts`):
+  - `order.status` `{ orderId, status, at }`
+  - `group.updated` `{ groupId, memberCount, status, etaMinutes? }`
+  - `risk.redirect` `{ orderId, action, message }`
+- Client → server: `room.join` `{ room }` only. Server verifies the user may join that room.
+- Redis adapter is on so more than one API instance would still work.
+
+## 6. Redis keys
+
+| Key | Type | Meaning | Source of truth |
+|---|---|---|---|
+| `slot:{slotId}:booked` | integer | Booked count for capacity enforcement | Rebuilt from `Order` on boot |
+| `group:{groupId}:state` | hash | Cached tracking snapshot | Rebuilt from DB |
+| `risk:lastrun` | string | Timestamp of last scorer run | Ephemeral |
+
+**Slot booking algorithm (must be exactly this):**
+1. `n = INCR slot:{id}:booked`
+2. If `n > slot.capacity` → `DECR`, throw `SLOT_FULL`
+3. Insert `Order` in a DB transaction; on failure → `DECR` and rethrow
+4. On `cancel`, `DECR` (never below 0)
+
+## 7. QR pickup token spec
+
+- Format: `base64url(orderId "." nonce "." expUnix) "." base64url(HMAC_SHA256(secret, firstPart))`
+- `nonce`: 16 random bytes (hex). `exp`: slot end plus `QR_GRACE_MINUTES` (config).
+- Verify: parse → constant-time compare of MAC (`crypto.timingSafeEqual`) → check `exp` against injected `Clock` → atomic single use:
+  `UPDATE "PickupToken" SET "usedAt" = now() WHERE "orderId" = $1 AND "usedAt" IS NULL AND "nonce" = $2` — if 0 rows affected, return `TOKEN_USED` or `TOKEN_INVALID`.
+- The secret comes only from `config.ts`. Rotating it invalidates all tokens (acceptable for a demo).
+
+## 8. Failure-prevention engine (F4)
+
+### 8.1 Deterministic scorer (`risk/score.ts`, pure function)
+
+```
+risk = clamp01(
+    W.lateness   * latenessNorm      // minutes past slot start / LATE_CAP_MIN
+  + W.noShow     * noShowRate        // student's prior no-shows / prior orders (0 if none)
+  + W.congestion * congestionNorm    // slot booked / capacity
+  + W.distance   * distanceNorm      // student distance-to-hub / DIST_CAP_M, if location shared else 0
+)
+```
+
+- Weights and caps live in one file `risk/params.ts`. Initial values are `ASSUMPTION` and must be **calibrated against the simulation** (see `docs/03`), not hand-tuned from intuition.
+- Thresholds: `risk >= T_WARN` → notify; `risk >= T_REDIRECT` → choose a redirect action.
+
+### 8.2 Allowed actions (closed set)
+
+`EXTEND_HOLD(minutes)`, `MOVE_TO_NEAREST_HUB(hubId)`, `NOTIFY_GROUP_MEMBER(orderId)`, `NO_ACTION`.
+Selection is rule-based: congestion high and another hub has capacity → move; lateness small → extend hold; groupmate present at hub and opted in → notify; else none.
+
+### 8.3 LLM layer (optional, flag `AI_REDIRECT_ENABLED`)
+
+- Input: the scorer's factors and the chosen action (already decided by rules).
+- Output schema: `{ message: string (<= 160 chars), tone: "neutral"|"urgent" }`.
+- The model drafts wording only. It cannot change the action or the state.
+- On timeout (`AI_TIMEOUT_MS`), invalid output, or flag off → use the template message.
+
+## 9. Config (all env vars, all validated in `config.ts`)
+
+| Var | Purpose | Example |
+|---|---|---|
+| `DATABASE_URL` | Postgres | `postgresql://…` |
+| `REDIS_URL` | Redis | `redis://localhost:6379` |
+| `QR_SECRET` | HMAC key (32+ chars) | generated |
+| `QR_GRACE_MINUTES` | Token life after slot end | `15` |
+| `SWIGGY_ADAPTER` | `mock` or `mcp` | `mock` |
+| `AI_REDIRECT_ENABLED` | LLM drafting flag | `false` |
+| `ANTHROPIC_API_KEY` | Only if AI flag on | |
+| `AI_TIMEOUT_MS` | LLM call timeout | `2000` |
+| `RISK_JOB_INTERVAL_MS` | Scorer cadence | `30000` |
+
+## 10. Non-functional targets (verify, do not assume)
+
+| Target | Check | Pass |
+|---|---|---|
+| Status event fan-out | `T-RT-01` | p95 under 1000 ms for 2 clients in a group, local |
+| Slot booking correctness | `T-CC-01` | Exactly `capacity` successes under N parallel requests |
+| Scan verify latency | `T-QR-05` | p95 under 100 ms, local |
+| Clean-clone setup | `T-DEMO-01` | 5 commands or fewer |
+
+These are targets for a local demo environment, not production SLAs.

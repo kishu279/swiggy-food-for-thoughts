@@ -1,0 +1,154 @@
+# 03 — Testing and Validation
+
+Two kinds of proof are required:
+1. **Technical proof:** the system does what the contracts say (tests, gates).
+2. **Problem proof:** the problem and the impact numbers are grounded in evidence, not invention.
+
+## 1. Test pyramid
+
+| Layer | Tool | Runs against | When |
+|---|---|---|---|
+| Unit | Vitest | Pure functions only | Every commit |
+| API integration | Vitest + Supertest | Real Postgres and Redis in Docker | Every commit |
+| Realtime | Vitest + socket.io-client | Real server, real Redis adapter | Every commit |
+| Simulation | `scripts/simulate.ts` | Real domain code, seeded RNG | P8 onward, on demand |
+| E2E | Playwright | Full stack | P9, before demo |
+
+Rules:
+- No mocks for Postgres, Redis or Socket.io. Mock only `SwiggyPort` (it is the boundary) and the LLM client.
+- No `sleep` in tests. Await an event, or poll with a timeout and a clear failure message.
+- Tests use the injected `Clock` and seeded RNG. A test that fails once in 20 runs is a bug, not "flaky".
+- Each test has an ID from the catalog below, placed in its name: `it("T-CC-01 ...")`.
+
+## 2. Test catalog (IDs the phases reference)
+
+**Unit — state machine (P1)**
+- `U-SM-01` every legal transition in the table returns the expected status
+- `U-SM-02` every illegal (from, event) pair throws `ILLEGAL_TRANSITION`
+- `U-SM-03` terminal states accept no events
+
+**API — orders and hubs (P2)**
+- `T-API-01` `POST /orders` with a valid hub and slot → 201, status `CONFIRMED`, `swiggyOrderRef` set
+- `T-API-02` unknown hub → 400/404 with `{code,message}`
+- `T-API-03` malformed body → 400 with zod issue summary, no stack trace
+- `T-API-04` `SwiggyPort` failure → order not created, slot counter unchanged
+
+**Concurrency (P3)**
+- `T-CC-01` N parallel bookings vs capacity M → exactly M successes
+- `T-CC-02` cancel decrements the counter and never goes below 0
+- `T-CC-03` after boot reconciliation the Redis counter equals the DB count
+
+**Realtime (P4)**
+- `T-RT-01` two group clients receive the same `order.status`, p95 under 1000 ms over 50 runs
+- `T-RT-02` a client outside the group receives nothing
+- `T-RT-03` joining a room the user may not access is rejected
+
+**QR (P5)**
+- `T-QR-01` valid scan → 200 and `PICKED_UP`
+- `T-QR-02` second scan of the same token → 409 `TOKEN_USED`
+- `T-QR-03` altered payload or MAC → 400 `TOKEN_INVALID`
+- `T-QR-04` expired token (Clock advanced) → 410 `TOKEN_EXPIRED`
+- `T-QR-05` verify p95 under 100 ms over 200 runs
+- `T-QR-06` two simultaneous scans of one token → exactly one success
+
+**Risk (P6)**
+- `T-RK-01` on-time student, low congestion → `NO_ACTION`
+- `T-RK-02` slightly late → `EXTEND_HOLD`
+- `T-RK-03` very late, congested hub, another hub has capacity → `MOVE_TO_NEAREST_HUB`
+- `T-RK-04` late, groupmate present and opted in → `NOTIFY_GROUP_MEMBER`
+- `T-RK-05` repeat no-show history raises the score vs identical case without history
+- `T-RK-06` the LLM output cannot change the selected action; invalid output and timeout fall back to the template
+
+**Metrics (P7)**
+- `T-MT-01` after a scripted run, `pickup_success` count equals picked-up orders
+- `T-MT-02` every `FAILED_PICKUP` has a `failed_pickup` event
+- `T-MT-03` `door_equivalent_stop` count equals hub-mode orders
+
+**Simulation (P8)**
+- `T-SIM-01` same seed → byte-identical output
+- `T-SIM-02` changing only the seed changes the output but stays within the stated tolerance band
+
+**Demo (P9)**
+- `T-DEMO-01` fresh clone → full demo in 5 commands or fewer
+- `T-E2E-01` happy path from order to `PICKED_UP`
+- `T-E2E-02` one forced no-show ends in `REDIRECTED`
+
+## 3. Gates are commands, not opinions
+
+Every phase's PASS condition in `docs/02-phases.md` is observable output. When you report a result, paste the output. "It should work" is not a result.
+
+## 4. Per-commit checklist
+
+- [ ] `pnpm check` green locally
+- [ ] New or changed behaviour has a test with a catalog ID
+- [ ] No new dependency without a pinned exact version and a lockfile change in the same commit
+- [ ] No `console.log`, no `any`, no unused exports
+- [ ] Docs updated if a contract changed
+
+## 5. Simulation harness spec (P8)
+
+Purpose: show system behaviour under controlled scenarios and **calibrate** the risk parameters. It is not evidence of real-world outcomes.
+
+Inputs: `--seed`, `--students`, `--days`, `--scenario`.
+Behaviour model (all parameters in one file, all tagged `ASSUMPTION` until replaced by survey data):
+- Arrival lateness ~ distribution with configurable mean and spread
+- No-show probability, with a per-student multiplier so some students are repeat offenders
+- Order timing concentrated around meal peaks
+- Hub choice weighted by distance
+
+Scenarios:
+| Name | What varies |
+|---|---|
+| `baseline-door` | All orders door-style: used to compute the "before" |
+| `hub-no-ai` | Hub and slots, F4 off |
+| `hub-with-f4` | Hub and slots, F4 on |
+| `peak-congestion` | Skewed to a single slot to stress capacity |
+
+Output: a JSON file with counts (orders, failures, redirects saved, rider-minutes, drops) plus a hash of the config. Same seed + config → identical output.
+
+Calibration procedure for risk thresholds:
+1. Run `hub-no-ai` and record failures.
+2. Sweep `T_WARN` and `T_REDIRECT` over a grid.
+3. Choose the pair that minimizes failures subject to a cap on false-positive redirects (set the cap before looking at results; record it in `docs/05`).
+4. Record before/after numbers and the grid in `docs/05`.
+
+## 6. Problem validation (do this alongside P0–P4, not after)
+
+The impact model is only as credible as its inputs. Collect these:
+
+**Students (aim 8–12)** — 10 minutes each:
+1. In the last month, how many times did you order food to campus?
+2. How many of those had a problem at handoff (rider couldn't find you, couldn't enter, you weren't there)?
+3. What did you do when it happened (cancel, walk out, call, nothing)?
+4. Would you pick up at a hub if it was closer to the delivery partner and you got a live status? What would make you not do it?
+5. What is the longest slot window you would tolerate to get a better price or reliability?
+6. Would you order together with friends to a hub? What would you need to trust it?
+
+**Riders or hub/gate staff (aim 3–5):**
+1. How long does a typical campus drop take door-to-door?
+2. What is the main cause of a failed drop?
+3. How many orders could you drop together at one point if they were ready at the same time?
+4. What stops you from doing that today?
+
+**Survey (aim 50+ responses, Google Form):** frequency of ordering, share of orders with handoff problems, hub preference (yes/maybe/no), slot tolerance, group ordering willingness.
+
+**Evidence log** — keep `docs/evidence.md` with one row per datapoint:
+
+| Input | Value | Tag | Source | n | Date |
+|---|---|---|---|---|---|
+| baseline handoff problem rate | | MEASURED / BENCHMARK / ASSUMPTION | | | |
+
+Tag rules:
+- `MEASURED`: you collected it (state n and method)
+- `BENCHMARK`: from a public source (cite it)
+- `ASSUMPTION`: your estimate; give the reasoning, and include it in the sensitivity analysis
+
+Be honest about sample size. With n=10 interviews you can say "students we spoke to reported…", not "students on campuses report…".
+
+## 7. Validation of claims in the final deliverable
+
+Before you present any number:
+- [ ] Every number traces to a row in `docs/evidence.md` or to a script output
+- [ ] Every `ASSUMPTION` is visible and appears in the sensitivity table
+- [ ] The simulation is described as a simulation
+- [ ] `pnpm tsx scripts/impact.ts` reproduces the numbers on slides and docs exactly
