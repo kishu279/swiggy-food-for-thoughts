@@ -127,7 +127,7 @@ Stop and ask the user before continuing if:
 
 ## 10. Autonomy charter (overrides the "wait for user" parts of sections 2, 3 and 8)
 
-10.1 Mode. Continuous build P0 -> P9. You run shell, git, docker and pnpm yourself. Do not wait for approval between commits or phases.
+10.1 Mode. Phase-wise build (ONE phase at a time). You run shell, git, docker and pnpm yourself within the current phase. After merging `phase/pN-<slug>` to `develop` and writing `docs/progress/PN.md`, STOP and post the phase report (evidence file refs, test IDs, decisions, deviations, risks). Do not start `PN+1` until the user replies `"go PN+1"`.
 
 10.2 Evidence replaces user pasting. Run every gate with output captured to `docs/progress/evidence/PN-<gate>.txt` (use tee). A phase is done only when that captured output meets its PASS condition. Never write "PASS" without the file. Quote the key lines in the phase report.
 
@@ -139,7 +139,7 @@ Stop and ask the user before continuing if:
 5. Regression: run `pnpm check` and every earlier phase gate. All must still pass.
 6. Write `docs/progress/PN.md` (what and why, commits, evidence file refs, test IDs, decisions, deviations, risks). Update `docs/progress/STATE.md` and the status tracker in docs/02.
 7. `git switch develop && git merge --no-ff phase/pN-<slug>`, then `pnpm check` on develop.
-8. Post a status of at most 5 lines in chat and continue immediately.
+8. Post the phase report (evidence file refs, test IDs, decisions, deviations, risks) and STOP. Wait for `"go PN+1"` before starting `PN+1`.
 
 10.4 Decisions you may make alone. Log each in `docs/decisions.md` (context, choice, alternatives, why):
 - choice among options the phase lists (for example the QR scanner library), module and file naming, internal structure, test fixtures
@@ -160,6 +160,7 @@ S7 Environment blocked, needing my action: Docker, ports, network, browser downl
 S8 Ambiguity the docs do not settle where the options give materially different user-visible behavior.
 S9 Any merge to main, tag, or push (only allowed via 10.7).
 S10 A regression in an earlier gate that you cannot fix within 3 cycles.
+S11 (network/tooling): when the sandbox blocks network, retry ONCE with `BypassSandbox: true`, and only for: `pnpm view`/`add`/`install`, `git ls-remote`, `curl` to `api.github.com`, `docker`/`docker compose`. Never use `BypassSandbox` for anything else. If bypass is also denied, give the user the exact commands to run on their host and wait. Keep dependency lifecycle scripts blocked (`pnpm` default); do not add anything to `onlyBuiltDependencies` without asking.
 
 10.7 Release checkpoint (the only path to main). After P9 passes and is merged to develop, run whole-system verification:
 a. Fresh clone of develop into a temp directory. Follow the README quickstart verbatim (5 commands or fewer).
