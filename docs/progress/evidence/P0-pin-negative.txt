@@ -1,0 +1,2 @@
+check-pins: checked 4 package(s), 1 violation(s).
+  FAIL: package.json -> devDependencies.typescript: "^6.0.3"

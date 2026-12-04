@@ -1,7 +1,7 @@
 # Campus Drop — Progress State
 
-- **Current phase:** P0 (blocked at pre-install lookup)
-- **Branch:** `develop` (`ef176fc docs: add autonomy charter`)
-- **Last commit:** `ef176fc` (`docs: add autonomy charter`)
-- **Next task:** Resolve P0 dependency pins (`typescript`, `@types/node`, `tsx`, `vitest`, `eslint`, `typescript-eslint`, `prettier`) and GitHub Action SHAs (`actions/checkout`, `pnpm/action-setup`, `actions/setup-node`), then cut `phase/p0-foundation` from `develop`.
-- **Open decisions / blockers:** `docs/progress/BLOCKER.md` (S7: `gh` not installed and `pnpm view` network blocked in sandbox).
+- **Current phase:** P0 (Foundation and guards — Commit 1 complete; awaiting verified GitHub Action tags for Commit 2 / CI)
+- **Branch:** `phase/p0-foundation`
+- **Last commit:** `chore(repo): init pnpm workspace with exact-version policy` (pending commit right after `pnpm check`)
+- **Next task:** Add `.github/workflows/ci.yml` once verified GitHub Action SHAs/dates are confirmed, run CI commit (`chore(ci): add pin check, typecheck, lint, test pipeline`), then merge `phase/p0-foundation` to `develop`.
+- **Open decisions / blockers:** `D-001` (`esbuild` postinstall ignored via `allowBuilds: { esbuild: false }`); awaiting verified GitHub Action tags for `actions/checkout`, `pnpm/action-setup`, `actions/setup-node`.
