@@ -1,6 +1,6 @@
 # 02 — Phase Runbook
 
-One phase per session and per branch (`phase/pN-<slug>`). A phase is done only when its **gate** output is pasted and matches **PASS**.
+One phase per session and per branch (`main <- develop <- phase/pN-<slug>`). Cut `phase/pN-<slug>` from `develop` and merge back into `develop` with `--no-ff` after the gate passes; merge `develop` into `main` with `--no-ff` only after `pnpm check` is green on `develop`, then tag `pN-done` (never merge to `main` or push unless asked). A phase is done only when its **gate** output is pasted and matches **PASS**.
 Dependencies are listed **by name only**. Resolve and pin exact versions with the procedure in `AGENTS.md` §4.1.
 
 ## How to start a phase (paste this to the agent)
@@ -41,10 +41,10 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 5. Vitest with one placeholder test per package
 6. `scripts/check-pins.mjs` (reads every `package.json`, fails on `^ ~ * latest next`)
 7. Root scripts: `check` = `check:pins` + `typecheck` + `lint` + `test`
-8. GitHub Actions: setup pnpm and Node from `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm check`
+8. GitHub Actions: run on push to `develop` and `main` and on PRs targeting either; setup pnpm and Node from `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm check`
 9. Copy `AGENTS.md` and `docs/01..05` into the repo
 
-**Deps (names):** typescript, tsx, vitest, eslint, typescript-eslint, prettier
+**Deps (names):** typescript, @types/node, tsx, vitest, eslint, typescript-eslint, prettier
 **Gate:** on a clean clone, `pnpm install --frozen-lockfile && pnpm check`
 **PASS:** exit code 0, and `node scripts/check-pins.mjs` prints the number of packages checked with 0 violations. Then add `"typescript": "^5"` to any package.json temporarily and confirm the pin check fails; revert it.
 **Commits**
@@ -166,8 +166,8 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 
 **Tasks**
 1. `risk/params.ts`, `risk/score.ts` (pure), `risk/actions.ts` (closed action set)
-2. `risk/job.ts`: BullMQ repeatable job at `RISK_JOB_INTERVAL_MS`; writes `RiskEvent`; applies action; emits `risk.redirect`
-3. Redirect application: `FAILED_PICKUP → REDIRECTED` via `transition()`; `MOVE_TO_NEAREST_HUB` consumes capacity at the target hub using the slot booking algorithm
+2. `risk/job.ts`: BullMQ repeatable job at `RISK_JOB_INTERVAL_MS` on `READY` orders (`risk < T_WARN` no-op; `T_WARN <= risk < T_REDIRECT` notify or `EXTEND_HOLD` capped at `MAX_HOLD_MINUTES`; `risk >= T_REDIRECT` `MOVE_TO_NEAREST_HUB` via `READY → REDIRECTED`); also fires `READY → FAILED_PICKUP` only when `now > holdUntil` with no pickup; writes `RiskEvent`, emits `risk.redirect`
+3. Redirect application: `READY → REDIRECTED` (and late-rescue `FAILED_PICKUP → REDIRECTED`) via `transition()`, creating a `Redirect` row, updating `Order.hubId`/`slotId`, joining the target group, and consuming target capacity via `docs/01` §6; `REDIRECTED --arrive_hub--> AT_HUB`
 4. `risk/llm.ts` behind `AI_REDIRECT_ENABLED`, zod-validated output, template fallback
 5. Tests for each scenario
 

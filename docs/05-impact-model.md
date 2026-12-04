@@ -66,13 +66,18 @@ Rider hours saved: about 253 per month.
 
 ## 4. Scenarios and sensitivity
 
-Run low, base and high with these multipliers on the uncertain inputs. Fill the table with the output of `scripts/impact.ts`, not by hand.
+Run low, base and high with these multipliers on the uncertain inputs (all tagged `ASSUMPTION`; other inputs held at base):
+- `Low`: `a * 0.5`, `(f0 - f1) * 0.5`, `b * 0.75`, `ΔAOV * 0.5`
+- `Base`: `× 1` on all inputs
+- `High`: `min(a * 1.25, 1)`, `(f0 - f1) * 1.5`, `b * 1.25`, `ΔAOV * 1.5`
 
-| Scenario | `a` | `f0 - f1` | `b` | Gross ₹/month |
-|---|---|---|---|---|
-| Low | | | | |
-| Base | | | | |
-| High | | | | |
+Fill the table with the output of `scripts/impact.ts`, not by hand.
+
+| Scenario | `a` | `f0 - f1` | `b` | `ΔAOV` | Gross ₹/month |
+|---|---|---|---|---|---|
+| Low | | | | | |
+| Base | | | | | |
+| High | | | | | |
 
 One-at-a-time sensitivity on `a`, `f0`, `b`, `ΔAOV`: vary each ±50%, hold others at base, and list which input moves `Gross_₹` most. That is the input worth measuring first.
 
@@ -98,7 +103,7 @@ The script reads the JSON block below (keep it in sync with the table above) and
 | `slot_booked` | Booking succeeds | Capacity and congestion |
 | `pickup_success` | `READY → PICKED_UP` | Success rate |
 | `failed_pickup` | `READY → FAILED_PICKUP` | `f1` |
-| `redirect_saved` | `REDIRECTED` and later picked up at the new hub | F4 attribution |
+| `redirect_saved` | Order transitions to `REDIRECTED` (from `READY` or `FAILED_PICKUP`) and later reaches `PICKED_UP` at the new hub | F4 attribution |
 | `rider_wait_seconds` | Rider arrival to first handoff | `h` sanity check |
 | `door_equivalent_stop` | One per hub-mode order | Counterfactual door minutes `H * d` |
 

@@ -44,7 +44,8 @@ Rules for the format:
 - Package manager is **pnpm only**. Do not run `npm` or `yarn`.
 - `.npmrc` must contain `save-exact=true` and `engine-strict=true`.
 - Pin everything: no `^`, `~`, `*`, `latest`, or `next` in any `package.json`.
-- To add a dependency: (1) run `pnpm view <pkg> version` and `pnpm view <pkg> engines` and `pnpm view <pkg> time.modified`; (2) tell the user the exact version you will pin and why; (3) install with `pnpm add -E <pkg>@<exact>`; (4) commit the lockfile in the same commit.
+- Prefer the newest release published at least 14 days ago; if the latest is newer, pin the previous stable one. Choose pins as a compatible set (check `engines` against `.nvmrc` and `peerDependencies`).
+- To add a dependency: (1) run `pnpm view <pkg> version`, `pnpm view <pkg> engines`, `pnpm view <pkg> peerDependencies`, and `pnpm view <pkg> time.modified` (plus `pnpm view <pkg> versions --json` / `time` if the latest is < 14 days old); (2) tell the user the exact version you will pin and why; (3) install with `pnpm add -E <pkg>@<exact>`; (4) commit the lockfile in the same commit.
 - Do not invent version numbers. If you cannot run `pnpm view`, ask the user to run it and paste the output.
 - Only add dependencies listed under the current phase in `docs/02-phases.md`. Anything else requires a one-line justification and user approval first.
 - Upgrades are their own commit: `chore(deps): bump <pkg> <from> -> <to>`. One package per commit.
@@ -65,7 +66,7 @@ Rules for the format:
 ### 4.3 Boundaries
 - **Swiggy:** only `apps/api/src/swiggy/` may know Swiggy exists. Everything else uses `SwiggyPort`. See `docs/04-swiggy-integration.md`.
 - **LLM:** only `apps/api/src/risk/llm.ts` may call a model. The model returns a zod-validated `RedirectSuggestion`. It never writes to the DB, never calls `transition`, and can only select from `ALLOWED_ACTIONS`. If the LLM flag is off or the call fails, the deterministic path runs and the feature still works.
-- **Realtime:** the API server is the only emitter of `order.status` and `group.updated`. Clients never emit state changes.
+- **Realtime:** the API server is the only emitter of server-to-client events (`order.status`, `group.updated`, `risk.redirect`). Clients never emit state changes.
 - **Persistence:** Postgres is the source of truth. Redis holds counters and ephemeral state and must be reconstructable from Postgres.
 
 ### 4.4 Scope
@@ -102,7 +103,8 @@ Every commit leaves `pnpm check` green. If a commit cannot, split it.
 - [ ] The phase gate command passes, with output pasted by the user
 - [ ] New behaviour has tests whose IDs are listed in `docs/03-testing-and-validation.md`
 - [ ] `docs/` is updated if a contract changed
-- [ ] Branch name `phase/pN-<slug>`, merged to `main` with a merge commit that names the phase
+- [ ] Branch name `phase/pN-<slug>`, cut from `develop`, merged to `develop` with `--no-ff` after the gate passes
+- [ ] `develop` is merged to `main` with `--no-ff` only after `pnpm check` is green on `develop`, then tagged `pN-done` (never merge to `main` or push unless asked)
 
 ## 8. Stop and ask
 

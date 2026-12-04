@@ -41,11 +41,12 @@ campus-drop/
 | `Campus` | id, name | One row in seed |
 | `Hub` | id, campusId, name, lat, lng, capacityPerSlot | Gate, hostel lobby, library |
 | `Slot` | id, hubId, startsAt, endsAt, capacity | Capacity is the hard cap for F3 |
-| `Order` | id, studentId, hubId, slotId, groupId?, pickupMode, status, swiggyOrderRef, createdAt, readyAt?, pickedUpAt? | `status` only changes via `transition()` |
+| `Order` | id, studentId, hubId, slotId, groupId?, pickupMode, status, swiggyOrderRef, holdUntil, createdAt, readyAt?, pickedUpAt? | `status` only changes via `transition()`; `holdUntil` defaults to `slot.endsAt + HOLD_MINUTES` |
 | `Group` | id, hubId, slotId, status | Unique on `(hubId, slotId)` |
 | `GroupMember` | groupId, orderId | Unique on `orderId` |
 | `PickupToken` | id, orderId, nonce, expiresAt, usedAt? | Unique on `orderId`; single use |
 | `RiskEvent` | id, orderId, score, factors(json), action, at | Audit trail for F4 |
+| `Redirect` | id, orderId, fromHubId, fromSlotId, toHubId, toSlotId, action, at | Redirect audit trail and target assignment |
 | `Feedback` | id, orderId, rating(1-5), tag?, note? | One per order |
 | `MetricEvent` | id, type, orderId?, valueNum?, at | Feeds the impact model |
 
@@ -59,8 +60,10 @@ CONFIRMED --assign-->      ASSIGNED
 ASSIGNED --arrive_hub-->   AT_HUB
 AT_HUB   --mark_ready-->   READY
 READY    --pickup-->       PICKED_UP        (terminal)
-READY    --flag_failed-->  FAILED_PICKUP
-FAILED_PICKUP --redirect-> REDIRECTED       (terminal for this order; spawns a new hub/slot assignment record)
+READY    --redirect-->     REDIRECTED       (non-terminal; updates hubId/slotId, joins target group, consumes target slot capacity via §6, writes Redirect)
+READY    --flag_failed-->  FAILED_PICKUP    (terminal unless rescued via redirect; fires only when now > holdUntil with no pickup)
+FAILED_PICKUP --redirect-> REDIRECTED       (late rescue; same redirect semantics as READY --redirect--> REDIRECTED)
+REDIRECTED --arrive_hub--> AT_HUB
 CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 ```
 
@@ -137,12 +140,16 @@ risk = clamp01(
 ```
 
 - Weights and caps live in one file `risk/params.ts`. Initial values are `ASSUMPTION` and must be **calibrated against the simulation** (see `docs/03`), not hand-tuned from intuition.
-- Thresholds: `risk >= T_WARN` → notify; `risk >= T_REDIRECT` → choose a redirect action.
+- Thresholds (evaluated on `READY` orders):
+  - `risk < T_WARN` → do nothing.
+  - `T_WARN <= risk < T_REDIRECT` → notify or apply `EXTEND_HOLD` (push `Order.holdUntil`, capped at `slot.endsAt + MAX_HOLD_MINUTES`).
+  - `risk >= T_REDIRECT` → apply `MOVE_TO_NEAREST_HUB` via `READY --redirect--> REDIRECTED` (keeps `Order.id`, updates `hubId`/`slotId`, joins target group, consumes capacity via §6, writes `Redirect`).
+- `READY --flag_failed--> FAILED_PICKUP` fires only when `now > holdUntil` with no pickup; `FAILED_PICKUP --redirect--> REDIRECTED` remains allowed as a late rescue.
 
 ### 8.2 Allowed actions (closed set)
 
 `EXTEND_HOLD(minutes)`, `MOVE_TO_NEAREST_HUB(hubId)`, `NOTIFY_GROUP_MEMBER(orderId)`, `NO_ACTION`.
-Selection is rule-based: congestion high and another hub has capacity → move; lateness small → extend hold; groupmate present at hub and opted in → notify; else none.
+Selection is rule-based on `READY` orders: `risk < T_WARN` → `NO_ACTION`; `T_WARN <= risk < T_REDIRECT` → `NOTIFY_GROUP_MEMBER` if groupmate present at hub and opted in, else `EXTEND_HOLD`; `risk >= T_REDIRECT` → `MOVE_TO_NEAREST_HUB` when another hub has capacity; when `risk >= T_REDIRECT` and no hub has capacity → `EXTEND_HOLD` if `holdUntil` is below the cap (`slot.endsAt + MAX_HOLD_MINUTES`), otherwise `NO_ACTION`. Write a `RiskEvent` either way.
 
 ### 8.3 LLM layer (optional, flag `AI_REDIRECT_ENABLED`)
 
@@ -155,10 +162,17 @@ Selection is rule-based: congestion high and another hub has capacity → move; 
 
 | Var | Purpose | Example |
 |---|---|---|
+| `PORT` | HTTP server port | `3000` |
+| `NODE_ENV` | Runtime environment | `development` |
+| `LOG_LEVEL` | Pino log level | `info` |
 | `DATABASE_URL` | Postgres | `postgresql://…` |
 | `REDIS_URL` | Redis | `redis://localhost:6379` |
+| `COOKIE_SECRET` | Demo cookie HMAC key (32+ chars) | generated |
+| `WEB_ORIGIN` | Allowed CORS/Socket origin for web app | `http://localhost:5173` |
 | `QR_SECRET` | HMAC key (32+ chars) | generated |
 | `QR_GRACE_MINUTES` | Token life after slot end | `15` |
+| `HOLD_MINUTES` | Default minutes past `slot.endsAt` for `Order.holdUntil` | `15` |
+| `MAX_HOLD_MINUTES` | Max minutes past `slot.endsAt` for `EXTEND_HOLD` | `30` |
 | `SWIGGY_ADAPTER` | `mock` or `mcp` | `mock` |
 | `AI_REDIRECT_ENABLED` | LLM drafting flag | `false` |
 | `ANTHROPIC_API_KEY` | Only if AI flag on | |

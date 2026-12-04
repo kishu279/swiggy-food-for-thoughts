@@ -25,7 +25,7 @@ Rules:
 **Unit — state machine (P1)**
 - `U-SM-01` every legal transition in the table returns the expected status
 - `U-SM-02` every illegal (from, event) pair throws `ILLEGAL_TRANSITION`
-- `U-SM-03` terminal states accept no events
+- `U-SM-03` terminal states (`PICKED_UP`, `CANCELLED`) accept no events; `FAILED_PICKUP` accepts only `redirect`; `REDIRECTED` is non-terminal and accepts `arrive_hub`
 
 **API — orders and hubs (P2)**
 - `T-API-01` `POST /orders` with a valid hub and slot → 201, status `CONFIRMED`, `swiggyOrderRef` set
@@ -52,10 +52,10 @@ Rules:
 - `T-QR-06` two simultaneous scans of one token → exactly one success
 
 **Risk (P6)**
-- `T-RK-01` on-time student, low congestion → `NO_ACTION`
-- `T-RK-02` slightly late → `EXTEND_HOLD`
-- `T-RK-03` very late, congested hub, another hub has capacity → `MOVE_TO_NEAREST_HUB`
-- `T-RK-04` late, groupmate present and opted in → `NOTIFY_GROUP_MEMBER`
+- `T-RK-01` `risk < T_WARN` (on-time student, low congestion) → `NO_ACTION`
+- `T-RK-02` `T_WARN <= risk < T_REDIRECT` (slightly late) → `EXTEND_HOLD` pushes `Order.holdUntil`, capped at `MAX_HOLD_MINUTES`
+- `T-RK-03` `risk >= T_REDIRECT` (very late, another hub has capacity) → `MOVE_TO_NEAREST_HUB` via `READY → REDIRECTED`, creates `Redirect`, updates `hubId`/`slotId`, joins target group, consumes target capacity
+- `T-RK-04` `T_WARN <= risk < T_REDIRECT`, groupmate present and opted in → `NOTIFY_GROUP_MEMBER`; `now > holdUntil` with no pickup → `READY → FAILED_PICKUP` (and `FAILED_PICKUP → REDIRECTED` works as late rescue)
 - `T-RK-05` repeat no-show history raises the score vs identical case without history
 - `T-RK-06` the LLM output cannot change the selected action; invalid output and timeout fall back to the template
 
@@ -71,7 +71,7 @@ Rules:
 **Demo (P9)**
 - `T-DEMO-01` fresh clone → full demo in 5 commands or fewer
 - `T-E2E-01` happy path from order to `PICKED_UP`
-- `T-E2E-02` one forced no-show ends in `REDIRECTED`
+- `T-E2E-02` one forced no-show reaches `REDIRECTED`, then `PICKED_UP` at the new hub
 
 ## 3. Gates are commands, not opinions
 
