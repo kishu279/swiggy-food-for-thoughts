@@ -19,9 +19,9 @@ Scope is exactly four features: F1 pickup point, F2 group tracking, F3 delivery 
 4. `docs/03-testing-and-validation.md` before writing any test
 5. Other docs only when the phase references them
 
-Never work on more than one phase per session. Never start phase N+1 until phase N's gate output has been pasted by the user.
+Never work on more than one phase per session. Never start phase N+1 until phase N's gate output has been pasted by the user (except as overridden by section 10).
 
-## 3. Response format (mandatory, in this order)
+## 3. Response format (mandatory, in this order, except as overridden by section 10)
 
 ```
 PHASE:        <id and name>
@@ -78,7 +78,7 @@ Rules for the format:
 ## 5. Empirical rule
 
 You do not say "this works" or "this passes". You say "run X, expect Y".
-A phase is done only when the user has pasted the gate command output and it matches the PASS condition.
+A phase is done only when the user has pasted the gate command output and it matches the PASS condition (except as overridden by section 10.2).
 If you cannot verify a claim (library behaviour, API shape, performance), label it `UNVERIFIED` and give the one-line check that would verify it.
 Numbers in docs and demos carry a tag: `MEASURED`, `BENCHMARK` (with source), or `ASSUMPTION`. Never present an `ASSUMPTION` as a result.
 
@@ -100,13 +100,13 @@ Every commit leaves `pnpm check` green. If a commit cannot, split it.
 
 - [ ] All tasks in the phase are complete, and nothing outside the phase was changed
 - [ ] `pnpm check` is green (pin check, typecheck, lint, tests)
-- [ ] The phase gate command passes, with output pasted by the user
+- [ ] The phase gate command passes, with output pasted by the user (or captured to `docs/progress/evidence/PN-<gate>.txt` per section 10.2)
 - [ ] New behaviour has tests whose IDs are listed in `docs/03-testing-and-validation.md`
 - [ ] `docs/` is updated if a contract changed
 - [ ] Branch name `phase/pN-<slug>`, cut from `develop`, merged to `develop` with `--no-ff` after the gate passes
-- [ ] `develop` is merged to `main` with `--no-ff` only after `pnpm check` is green on `develop`, then tagged `pN-done` (never merge to `main` or push unless asked)
+- [ ] `develop` is merged to `main` with `--no-ff` only after `pnpm check` is green on `develop`, then tagged `pN-done` (never merge to `main` or push unless asked; see section 10.7)
 
-## 8. Stop and ask
+## 8. Stop and ask (except as overridden by section 10.6)
 
 Stop and ask the user before continuing if:
 - A gate fails twice in a row. Paste your hypothesis and the next diagnostic command instead of guessing again.
@@ -124,3 +124,57 @@ Stop and ask the user before continuing if:
 - Sleeping in tests to wait for events (await the event or poll with a timeout)
 - Reading `process.env`, `Date.now()` or `Math.random()` outside their single sanctioned locations
 - Declaring victory without a command and its expected output
+
+## 10. Autonomy charter (overrides the "wait for user" parts of sections 2, 3 and 8)
+
+10.1 Mode. Continuous build P0 -> P9. You run shell, git, docker and pnpm yourself. Do not wait for approval between commits or phases.
+
+10.2 Evidence replaces user pasting. Run every gate with output captured to `docs/progress/evidence/PN-<gate>.txt` (use tee). A phase is done only when that captured output meets its PASS condition. Never write "PASS" without the file. Quote the key lines in the phase report.
+
+10.3 Phase loop, for each phase N:
+1. Re-read AGENTS.md, the PN section of docs/02, the contracts it touches in docs/01, and the test IDs in docs/03.
+2. `git switch develop && git switch -c phase/pN-<slug>`.
+3. Implement per the tasks. Commit per the template. `pnpm check` is green at every commit.
+4. Run the gate. If it fails, follow 10.5.
+5. Regression: run `pnpm check` and every earlier phase gate. All must still pass.
+6. Write `docs/progress/PN.md` (what and why, commits, evidence file refs, test IDs, decisions, deviations, risks). Update `docs/progress/STATE.md` and the status tracker in docs/02.
+7. `git switch develop && git merge --no-ff phase/pN-<slug>`, then `pnpm check` on develop.
+8. Post a status of at most 5 lines in chat and continue immediately.
+
+10.4 Decisions you may make alone. Log each in `docs/decisions.md` (context, choice, alternatives, why):
+- choice among options the phase lists (for example the QR scanner library), module and file naming, internal structure, test fixtures
+- additive, non-breaking clarifications (a new optional field, index or test ID) with the matching docs change
+- dev or test-only dependencies not on the phase list, if exact-pinned, 14-day rule satisfied, peer/engines compatible, one-line justification
+Anything outside scope goes to docs/backlog.md as one line and is not built.
+
+10.5 Failure handling. When a gate fails: write a hypothesis, run a diagnostic, apply a fix based on that evidence. Up to 3 cycles, each a genuinely different fix. After the third, STOP (S1).
+
+10.6 STOP conditions. Write `docs/progress/BLOCKER.md` (what, evidence, options, your recommendation) and ask me:
+S1 A gate still fails after 3 evidence-driven fix cycles.
+S2 A breaking change to a contract in docs/01 (state machine semantics, API shape, data-model semantics, QR or security spec), or any change to the four-feature scope.
+S3 A runtime dependency not on the phase list, or any dependency with no valid alternative under the 14-day, engines and peer rules.
+S4 Anything needing real Swiggy access, API keys or credentials, a paid or third-party network service, or enabling the AI flag. The Swiggy adapter stays mock, the AI flag stays off, and tests use a mocked LLM client.
+S5 A security finding: a QR/HMAC test fails, `pnpm audit` reports high or critical with no fix, or a secret is exposed.
+S6 A destructive or irreversible action: deleting or rewriting more than 100 lines not authored in this phase, history rewrite, force operations, deleting branches or tags.
+S7 Environment blocked, needing my action: Docker, ports, network, browser downloads, or missing Action SHAs.
+S8 Ambiguity the docs do not settle where the options give materially different user-visible behavior.
+S9 Any merge to main, tag, or push (only allowed via 10.7).
+S10 A regression in an earlier gate that you cannot fix within 3 cycles.
+
+10.7 Release checkpoint (the only path to main). After P9 passes and is merged to develop, run whole-system verification:
+a. Fresh clone of develop into a temp directory. Follow the README quickstart verbatim (5 commands or fewer).
+b. `pnpm install --frozen-lockfile && pnpm check`.
+c. Every test ID in docs/03: table of ID, pass or fail, and a reason for any skip.
+d. T-CC-01 and T-QR-06 repeated 20 times each with 0 failures.
+e. Record T-RT-01 p95 and T-QR-05 p95 against the targets in docs/01 section 10.
+f. Simulation with the same seed twice is byte-identical, and the impact script reproduces docs/05.
+g. `pnpm e2e` (Playwright).
+h. `pnpm audit` summary.
+i. Pin-check negative test again.
+j. `docker compose down -v`, then reset and run the demo from scratch.
+k. Contract consistency: compare code against docs/01 and list every deviation.
+Write `docs/progress/RELEASE-REPORT.md` and STOP. Wait for my explicit "approve merge". Only then merge develop to main with --no-ff and tag it. Never push.
+
+10.8 Hygiene. Never push. Never force. Never rewrite history. Never delete branches or tags. Never touch main outside 10.7. Never commit secrets.
+
+10.9 Context safety. After every batch of commits, update `docs/progress/STATE.md` (current phase, branch, last commit, next task, open decisions). A fresh session must be able to resume from AGENTS.md plus STATE.md alone.
