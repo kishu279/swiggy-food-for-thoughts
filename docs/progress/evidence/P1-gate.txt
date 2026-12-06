@@ -1,0 +1,99 @@
+ENV_UNTRACKED_OK
+ Container swiggy-food-for-thoughts-postgres-1 Running 
+ Container swiggy-food-for-thoughts-redis-1 Running 
+ Container swiggy-food-for-thoughts-postgres-1 Waiting 
+ Container swiggy-food-for-thoughts-redis-1 Waiting 
+ Container swiggy-food-for-thoughts-redis-1 Healthy 
+ Container swiggy-food-for-thoughts-postgres-1 Healthy 
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "campus_drop", schema "public" at "localhost:5432"
+
+Already in sync, no schema change or pending migration was found.
+
+Loaded Prisma config from prisma.config.ts.
+
+Running seed command `tsx prisma/seed.ts` ...
+
+🌱  The seed command has been executed.
+ campuses | hubs | slots 
+----------+------+-------
+        1 |    3 |    18
+(1 row)
+
+$ pnpm check:pins && pnpm db:generate && pnpm typecheck && pnpm lint && pnpm test
+$ node scripts/check-pins.mjs
+check-pins: checked 4 package(s), 1 workflow(s), 1 compose file(s), 0 violation(s).
+$ pnpm --filter @campus-drop/api exec prisma generate
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+
+✔ Generated Prisma Client (v7.10.1) to ./../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@22.20.5_@types+react@19.3.3_react-dom@1_011f5841682060727be29f1a01f51efe/node_modules/@prisma/client in 408ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+$ pnpm -r typecheck
+apps/api typecheck$ tsc --noEmit
+apps/web typecheck$ tsc --noEmit
+packages/shared typecheck$ tsc --noEmit
+apps/web typecheck: Done
+apps/api typecheck: Done
+packages/shared typecheck: Done
+$ eslint . && prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ vitest run scripts/check-pins.test.mjs && pnpm -r test
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts
+
+ ✓ scripts/check-pins.test.mjs (4 tests) 41ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  12:51:28
+   Duration  471ms (import 36%, tests 33%, transform 19%, worker 11%)
+
+Scope: 3 of 4 workspace projects
+apps/web test$ vitest run
+apps/api test$ vitest run
+packages/shared test$ vitest run
+packages/shared test: 
+packages/shared test:  RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/packages/shared
+packages/shared test: 
+apps/web test: 
+apps/web test:  RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/web
+apps/web test: 
+apps/api test: 
+apps/api test:  RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/api
+apps/api test: 
+apps/web test:  ✓ test/smoke.test.ts (1 test) 10ms
+apps/web test: 
+apps/web test:  Test Files  1 passed (1)
+apps/web test:       Tests  1 passed (1)
+apps/web test:    Start at  12:51:30
+apps/web test:    Duration  465ms (import 49%, transform 26%, worker 13%, tests 11%, environment 1%)
+apps/web test: 
+apps/api test:  ✓ test/smoke.test.ts (1 test) 12ms
+apps/api test: 
+apps/api test:  Test Files  1 passed (1)
+apps/api test:       Tests  1 passed (1)
+apps/api test:    Start at  12:51:30
+apps/api test:    Duration  492ms (import 44%, transform 25%, worker 17%, tests 13%, environment 1%)
+apps/api test: 
+apps/web test: Done
+apps/api test: Done
+packages/shared test:  ✓ test/smoke.test.ts (1 test) 11ms
+packages/shared test: stdout | test/state-machine.test.ts > Order state machine > U-SM-02 every illegal (from, event) pair throws ILLEGAL_TRANSITION
+packages/shared test: U-SM-02 checked 72 (state, event) pairs: 12 legal, 60 illegal
+packages/shared test: 
+packages/shared test:  ✓ test/state-machine.test.ts (3 tests) 34ms
+packages/shared test: 
+packages/shared test:  Test Files  2 passed (2)
+packages/shared test:       Tests  4 passed (4)
+packages/shared test:    Start at  12:51:30
+packages/shared test:    Duration  748ms (import 74%, transform 17%, tests 6%, worker 3%)
+packages/shared test: 
+packages/shared test: Done
