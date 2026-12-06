@@ -1,0 +1,13 @@
+tsx ok
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts
+
+ ✓ apps/web/test/smoke.test.ts (1 test) 2ms
+ ✓ packages/shared/test/smoke.test.ts (1 test) 2ms
+ ✓ apps/api/test/smoke.test.ts (1 test) 2ms
+
+ Test Files  3 passed (3)
+      Tests  3 passed (3)
+   Start at  17:01:13
+   Duration  149ms (transform 62%, import 26%, worker 7%, tests 5%)
+

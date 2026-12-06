@@ -16,7 +16,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 
 | Phase | Name | Status | Gate output pasted |
 |---|---|---|---|
-| P0 | Foundation and guards | ☐ | ☐ |
+| P0 | Foundation and guards | ☑ | ☑ |
 | P1 | Domain model and contracts | ☐ | ☐ |
 | P2 | Orders and pickup points (F1) | ☐ | ☐ |
 | P3 | Delivery window (F3) | ☐ | ☐ |
