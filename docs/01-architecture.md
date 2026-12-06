@@ -92,7 +92,21 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | `GET /metrics/summary` | any | Aggregated counts | 200 | |
 
 All request and response bodies are zod schemas exported from `packages/shared`.
-Error body is always `{ code: string, message: string }`.
+Error body is always `{ code: string, message: string }` (never a stack trace; unknown routes return 404 `NOT_FOUND`).
+
+| `DomainError` code | HTTP |
+|---|---|
+| `VALIDATION_ERROR`, `PICKUP_MODE_UNSUPPORTED`, `SLOT_HUB_MISMATCH`, `TOKEN_INVALID` | 400 |
+| `UNAUTHENTICATED` | 401 |
+| `FORBIDDEN` | 403 |
+| `HUB_NOT_FOUND`, `SLOT_NOT_FOUND`, `ORDER_NOT_FOUND`, `NOT_FOUND` | 404 |
+| `ILLEGAL_TRANSITION`, `SLOT_FULL`, `TOKEN_USED`, `CONFLICT` | 409 |
+| `TOKEN_EXPIRED` | 410 |
+| `SWIGGY_REJECTED` | 422 |
+| `NOT_SUPPORTED` | 501 |
+| `SWIGGY_UNAVAILABLE` | 502 |
+| `SWIGGY_TIMEOUT` | 504 |
+| `INTERNAL` | 500 |
 
 ## 5. Realtime contract (Socket.io)
 

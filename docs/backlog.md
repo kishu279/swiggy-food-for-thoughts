@@ -1,0 +1,5 @@
+# Campus Drop — Backlog (Out of Scope for P0–P9)
+
+- Door pickup mode (`pickupMode: "DOOR"` on `POST /orders`)
+- Time-based slot closure (`SLOT_CLOSED` rule)
+- Dineout cafe-as-hub integration
