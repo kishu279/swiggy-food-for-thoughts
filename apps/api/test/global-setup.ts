@@ -1,0 +1,42 @@
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import pg from "pg";
+
+const DEFAULT_TEST_DB_URL =
+  "postgresql://campus:campus_dev_only@localhost:5432/campus_drop_test?schema=public";
+
+export default async function setup(): Promise<void> {
+  try {
+    process.loadEnvFile(resolve(process.cwd(), "../../.env"));
+  } catch {
+    // .env optional in CI
+  }
+
+  const testDbUrl = process.env.TEST_DATABASE_URL || DEFAULT_TEST_DB_URL;
+  process.env.TEST_DATABASE_URL = testDbUrl;
+
+  const parsed = new URL(testDbUrl);
+  const dbName = parsed.pathname.replace(/^\//, "");
+  const adminUrl = new URL(testDbUrl);
+  adminUrl.pathname = "/postgres";
+
+  const client = new pg.Client({ connectionString: adminUrl.toString() });
+  await client.connect();
+  try {
+    const res = await client.query(
+      "SELECT 1 FROM pg_database WHERE datname = $1",
+      [dbName],
+    );
+    if (res.rowCount === 0) {
+      await client.query(`CREATE DATABASE "${dbName}"`);
+    }
+  } finally {
+    await client.end();
+  }
+
+  execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
+    cwd: process.cwd(),
+    env: { ...process.env, DATABASE_URL: testDbUrl },
+    stdio: "inherit",
+  });
+}
