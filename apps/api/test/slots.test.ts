@@ -428,4 +428,50 @@ describe("Slots, Concurrency & Dispatch", () => {
 
     expect(await redis.get(slotBookedKey("hub-gate-s1"))).toBe("0");
   });
+
+  it("T-CC-07 forced compensation failure logs error, writes MetricEvent, and still rethrows original error", async () => {
+    const errorCalls: unknown[][] = [];
+    const spyLogger = Object.assign(Object.create(logger), {
+      error: (...args: unknown[]) => {
+        errorCalls.push(args);
+      },
+    });
+    const brokenDecrRedis = new Proxy(redis, {
+      get(target, prop, receiver) {
+        if (prop === "decrFloorZero") {
+          return async () => {
+            throw new Error("Simulated Lua failure");
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    swiggy.failNext("placeOrder", "SWIGGY_UNAVAILABLE");
+
+    const testApp = createApp({
+      config,
+      prisma,
+      redis: brokenDecrRedis,
+      swiggy,
+      clock,
+      logger: spyLogger,
+    });
+
+    const res = await request(testApp)
+      .post("/orders")
+      .set("Cookie", studentCookie("stu-cc07"))
+      .send({ hubId: "hub-gate", slotId: "hub-gate-s1", pickupMode: "HUB" })
+      .expect(502);
+
+    expect(res.body.code).toBe("SWIGGY_UNAVAILABLE");
+    expect(errorCalls.length).toBeGreaterThanOrEqual(1);
+    const meta = errorCalls[0]?.[0] as Record<string, unknown>;
+    expect(meta.slotId).toBe("hub-gate-s1");
+    expect(typeof meta.orderId).toBe("string");
+
+    const metric = await prisma.metricEvent.findFirst({
+      where: { type: "counter_compensation_failed" },
+    });
+    expect(metric).not.toBeNull();
+  });
 });

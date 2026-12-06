@@ -7,6 +7,7 @@ import {
 } from "@campus-drop/shared";
 import type { PrismaClient } from "@prisma/client";
 import { Router, type NextFunction, type Response } from "express";
+import type { Logger } from "pino";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import { assignSlotBatch } from "../dispatch/batch.js";
@@ -30,6 +31,7 @@ export interface RouterDeps {
   redis: CampusRedis;
   swiggy: SwiggyPort;
   clock: Clock;
+  logger: Logger;
 }
 
 export function createApiRouter(deps: RouterDeps): Router {
@@ -87,6 +89,7 @@ export function createApiRouter(deps: RouterDeps): Router {
             swiggy: deps.swiggy,
             clock: deps.clock,
             config: deps.config,
+            logger: deps.logger,
           },
           input,
           studentId,
@@ -115,6 +118,7 @@ export function createApiRouter(deps: RouterDeps): Router {
             swiggy: deps.swiggy,
             clock: deps.clock,
             config: deps.config,
+            logger: deps.logger,
           },
           orderId,
           studentId,

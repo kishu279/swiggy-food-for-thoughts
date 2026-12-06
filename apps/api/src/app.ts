@@ -45,6 +45,7 @@ export function createApp(deps: AppDeps): Express {
       redis: deps.redis,
       swiggy: deps.swiggy,
       clock: deps.clock,
+      logger: deps.logger,
     }),
   );
 
