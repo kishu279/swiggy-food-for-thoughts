@@ -28,6 +28,7 @@ export async function applyTransition(
   order: StatefulOrder,
   event: OrderEvent,
   hooks: TransitionHooks,
+  extraData?: { riderId?: string },
 ): Promise<OrderStatus> {
   const nextStatus = transition(order, event, { now: hooks.now });
 
@@ -37,6 +38,9 @@ export async function applyTransition(
       status: nextStatus,
       ...(nextStatus === "READY" ? { readyAt: hooks.now } : {}),
       ...(nextStatus === "PICKED_UP" ? { pickedUpAt: hooks.now } : {}),
+      ...(extraData?.riderId !== undefined
+        ? { riderId: extraData.riderId }
+        : {}),
     },
   });
 

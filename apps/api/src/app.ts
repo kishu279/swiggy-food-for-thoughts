@@ -8,11 +8,13 @@ import type { Clock } from "./clock.js";
 import type { AppConfig } from "./config.js";
 import { createErrorHandler, notFoundHandler } from "./http/error-mapper.js";
 import { createApiRouter } from "./http/routes.js";
+import type { CampusRedis } from "./redis/client.js";
 import type { SwiggyPort } from "./swiggy/port.js";
 
 export interface AppDeps {
   config: AppConfig;
   prisma: PrismaClient;
+  redis: CampusRedis;
   swiggy: SwiggyPort;
   clock: Clock;
   logger: Logger;
@@ -40,6 +42,7 @@ export function createApp(deps: AppDeps): Express {
     createApiRouter({
       config: deps.config,
       prisma: deps.prisma,
+      redis: deps.redis,
       swiggy: deps.swiggy,
       clock: deps.clock,
     }),

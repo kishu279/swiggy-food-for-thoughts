@@ -34,10 +34,15 @@ Rules:
 - `T-API-03` malformed body → 400 `VALIDATION_ERROR` with zod issue summary, no stack trace
 - `T-API-04` `SwiggyPort` failure → 502 `SWIGGY_UNAVAILABLE` and zero `Order` rows (slot counter rollback activates in P3)
 
-**Concurrency (P3)**
-- `T-CC-01` N parallel bookings vs capacity M → exactly M successes
-- `T-CC-02` cancel decrements the counter and never goes below 0
-- `T-CC-03` after boot reconciliation the Redis counter equals the DB count
+**Concurrency & Dispatch (P3)**
+- `T-CC-01` N parallel bookings vs capacity M → exactly M successes (`201`) and N-M `409 SLOT_FULL`; Redis key == M; DB count == M
+- `T-CC-02` cancel decrements the counter; double cancel returns 409 without a second decrement; forged-to-0 key stays at 0
+- `T-CC-03` after forced drift (key deleted or wrong value), boot reconciliation makes the Redis counter equal the DB count
+- `T-CC-04` Redis flushed mid-test → next booking re-seeds from DB and still enforces capacity
+- `T-CC-05` Swiggy failure leaves counter unchanged and creates zero orders, including under 20 parallel failing requests
+- `T-CC-06` Redis unreachable → `503 REDIS_UNAVAILABLE` and zero orders
+- `T-DS-01` `planBatches()` pure grouping of `CONFIRMED` orders by `(hubId, slotId)`
+- `T-DS-02` `POST /dispatch/slots/:slotId/assign` transitions `CONFIRMED → ASSIGNED`, sets `riderId`, is idempotent, returns `403` for a student
 
 **Realtime (P4)**
 - `T-RT-01` two group clients receive the same `order.status`, p95 under 1000 ms over 50 runs

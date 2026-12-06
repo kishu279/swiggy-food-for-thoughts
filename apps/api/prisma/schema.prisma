@@ -66,6 +66,7 @@ model Order {
   hubId          String
   slotId         String
   groupId        String?
+  riderId        String?
   pickupMode     PickupMode   @default(HUB)
   status         OrderStatus  @default(CREATED)
   swiggyOrderRef String

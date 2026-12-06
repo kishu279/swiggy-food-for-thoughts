@@ -97,4 +97,17 @@ describe("checkPins", () => {
     expect(res.violations).toHaveLength(1);
     expect(res.violations[0]).toContain("postgres:17");
   });
+
+  it("fails when a workflow redis service image has no exact version", () => {
+    const dir = makeTempRepo();
+    mkdirSync(join(dir, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(dir, ".github", "workflows", "ci.yml"),
+      "jobs:\n  build:\n    services:\n      redis:\n        image: redis:7-alpine\n",
+    );
+
+    const res = checkPins(dir);
+    expect(res.violations).toHaveLength(1);
+    expect(res.violations[0]).toContain("redis:7-alpine");
+  });
 });

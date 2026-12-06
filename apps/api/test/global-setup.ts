@@ -15,6 +15,21 @@ export default async function setup(): Promise<void> {
   const testDbUrl = process.env.TEST_DATABASE_URL || DEFAULT_TEST_DB_URL;
   process.env.TEST_DATABASE_URL = testDbUrl;
 
+  const devRedisUrl = process.env.REDIS_URL || "redis://localhost:6379";
+  const testRedisUrl = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+  const devRedisDb = Number(
+    new URL(devRedisUrl).pathname.replace(/^\//, "") || "0",
+  );
+  const testRedisDb = Number(
+    new URL(testRedisUrl).pathname.replace(/^\//, "") || "0",
+  );
+  if (devRedisDb === testRedisDb) {
+    throw new Error(
+      `Refusing to FLUSHDB: TEST_REDIS_URL DB index (${testRedisDb}) must differ from REDIS_URL (${devRedisDb})`,
+    );
+  }
+  process.env.TEST_REDIS_URL = testRedisUrl;
+
   const parsed = new URL(testDbUrl);
   const dbName = parsed.pathname.replace(/^\//, "");
   if (!dbName.endsWith("_test")) {
