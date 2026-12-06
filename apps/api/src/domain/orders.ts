@@ -10,10 +10,17 @@ import type { PrismaClient } from "@prisma/client";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import type { DemoSession } from "../http/auth.js";
+import {
+  bookSlotCapacity,
+  decrSlotCounter,
+  type CampusRedis,
+} from "../redis/client.js";
 import type { SwiggyPort } from "../swiggy/port.js";
+import { applyTransition } from "./transitions.js";
 
 export interface OrderServiceDeps {
   prisma: PrismaClient;
+  redis: CampusRedis;
   swiggy: SwiggyPort;
   clock: Clock;
   config: AppConfig;
@@ -84,58 +91,109 @@ export async function createOrder(
     );
   }
 
-  const swiggyResult = await deps.swiggy.placeOrder({
-    studentId,
-    restaurantId: input.restaurantId,
-    hubId: hub.id,
-    slotId: slot.id,
+  await bookSlotCapacity(deps.redis, deps.prisma, slot.id, slot.capacity);
+
+  try {
+    const swiggyResult = await deps.swiggy.placeOrder({
+      studentId,
+      restaurantId: input.restaurantId,
+      hubId: hub.id,
+      slotId: slot.id,
+    });
+
+    const now = deps.clock.now();
+    const orderId = `ord-${randomUUID()}`;
+    const confirmedStatus = transition(
+      { id: orderId, status: "CREATED" },
+      "confirm",
+      { now },
+    );
+    const holdUntil = new Date(
+      slot.endsAt.getTime() + deps.config.HOLD_MINUTES * 60_000,
+    );
+
+    const created = await deps.prisma.$transaction(async (tx) => {
+      const order = await tx.order.create({
+        data: {
+          id: orderId,
+          studentId,
+          hubId: hub.id,
+          slotId: slot.id,
+          pickupMode: "HUB",
+          status: confirmedStatus,
+          swiggyOrderRef: swiggyResult.swiggyOrderRef,
+          holdUntil,
+          createdAt: now,
+        },
+      });
+
+      await tx.metricEvent.create({
+        data: {
+          id: `me-${orderId}-confirm-${now.getTime()}`,
+          type: "order_created",
+          orderId,
+          at: now,
+        },
+      });
+
+      return order;
+    });
+
+    deps.emitOrderStatus?.({
+      orderId: created.id,
+      status: created.status,
+      at: now,
+    });
+
+    return toOrderDto(created);
+  } catch (err) {
+    await decrSlotCounter(deps.redis, slot.id).catch(() => undefined);
+    throw err;
+  }
+}
+
+export async function cancelOrder(
+  deps: OrderServiceDeps,
+  orderId: string,
+  studentId: string,
+): Promise<OrderDto> {
+  const existing = await deps.prisma.order.findUnique({
+    where: { id: orderId },
   });
+  if (!existing || existing.studentId !== studentId) {
+    throw new DomainError("ORDER_NOT_FOUND", `Order "${orderId}" not found`);
+  }
 
   const now = deps.clock.now();
-  const orderId = `ord-${randomUUID()}`;
-  const confirmedStatus = transition(
-    { id: orderId, status: "CREATED" },
-    "confirm",
-    { now },
-  );
-  const holdUntil = new Date(
-    slot.endsAt.getTime() + deps.config.HOLD_MINUTES * 60_000,
-  );
-
-  const created = await deps.prisma.$transaction(async (tx) => {
-    const order = await tx.order.create({
-      data: {
-        id: orderId,
-        studentId,
-        hubId: hub.id,
-        slotId: slot.id,
-        pickupMode: "HUB",
-        status: confirmedStatus,
-        swiggyOrderRef: swiggyResult.swiggyOrderRef,
-        holdUntil,
-        createdAt: now,
+  const updated = await deps.prisma.$transaction(async (tx) => {
+    const nextStatus = await applyTransition(
+      tx,
+      { id: existing.id, status: existing.status },
+      "cancel",
+      {
+        now,
+        ...(deps.emitOrderStatus
+          ? { emitOrderStatus: deps.emitOrderStatus }
+          : {}),
       },
-    });
+    );
 
     await tx.metricEvent.create({
       data: {
-        id: `me-${orderId}-confirm-${now.getTime()}`,
-        type: "order_created",
-        orderId,
+        id: `me-${existing.id}-cancel-${now.getTime()}`,
+        type: "order_cancelled",
+        orderId: existing.id,
         at: now,
       },
     });
 
-    return order;
+    return tx.order
+      .findUniqueOrThrow({ where: { id: existing.id } })
+      .then((row) => ({ ...row, status: nextStatus }));
   });
 
-  deps.emitOrderStatus?.({
-    orderId: created.id,
-    status: created.status,
-    at: now,
-  });
-
-  return toOrderDto(created);
+  await decrSlotCounter(deps.redis, existing.slotId);
+  return toOrderDto(updated);
 }
 
 export async function getOrderForSession(

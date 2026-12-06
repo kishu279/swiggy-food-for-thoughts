@@ -7,11 +7,13 @@ import { createApp } from "../src/app.js";
 import { parseConfig, type AppConfig } from "../src/config.js";
 import { applyTransition } from "../src/domain/transitions.js";
 import { createLogger } from "../src/logger.js";
+import { createRedisClient } from "../src/redis/client.js";
 import { MockSwiggyAdapter } from "../src/swiggy/mock.js";
 
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   "postgresql://campus:campus_dev_only@localhost:5432/campus_drop_test?schema=public";
+const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
 
 function makeTestConfig(overrides?: Record<string, string>): AppConfig {
   return parseConfig({
@@ -38,18 +40,21 @@ function makeTestConfig(overrides?: Record<string, string>): AppConfig {
 describe("Orders API & Enum Contracts", () => {
   const adapter = new PrismaPg({ connectionString: TEST_DB_URL });
   const prisma = new PrismaClient({ adapter });
+  const redis = createRedisClient(TEST_REDIS_URL);
   const swiggy = new MockSwiggyAdapter();
   const fixedNow = new Date("2026-12-06T11:30:00.000Z");
   const clock = { now: () => fixedNow };
-  const config = makeTestConfig();
+  const config = makeTestConfig({ REDIS_URL: TEST_REDIS_URL });
   const logger = createLogger("silent");
-  const app = createApp({ config, prisma, swiggy, clock, logger });
+  const app = createApp({ config, prisma, redis, swiggy, clock, logger });
 
   beforeAll(async () => {
     await prisma.$connect();
+    await redis.connect();
   });
 
   afterAll(async () => {
+    await redis.quit();
     await prisma.$disconnect();
   });
 
@@ -58,6 +63,7 @@ describe("Orders API & Enum Contracts", () => {
     if (!dbName.endsWith("_test")) {
       throw new Error(`Refusing to truncate non-test database "${dbName}"`);
     }
+    await redis.flushdb();
     swiggy.reset();
     await prisma.$executeRawUnsafe(
       'TRUNCATE TABLE "MetricEvent", "Feedback", "Redirect", "RiskEvent", "PickupToken", "GroupMember", "Order", "Group", "Slot", "Hub", "Campus" CASCADE',
@@ -274,6 +280,7 @@ describe("Orders API & Enum Contracts", () => {
       createApp({
         config: makeTestConfig({ SWIGGY_ADAPTER: "mcp" }),
         prisma,
+        redis,
         swiggy,
         clock,
         logger,

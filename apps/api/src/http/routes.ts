@@ -7,7 +7,12 @@ import type { PrismaClient } from "@prisma/client";
 import { Router, type NextFunction, type Response } from "express";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
-import { createOrder, getOrderForSession } from "../domain/orders.js";
+import {
+  createOrder,
+  cancelOrder,
+  getOrderForSession,
+} from "../domain/orders.js";
+import type { CampusRedis } from "../redis/client.js";
 import type { SwiggyPort } from "../swiggy/port.js";
 import {
   createDemoAuthHandler,
@@ -18,6 +23,7 @@ import {
 export interface RouterDeps {
   config: AppConfig;
   prisma: PrismaClient;
+  redis: CampusRedis;
   swiggy: SwiggyPort;
   clock: Clock;
 }
@@ -55,6 +61,7 @@ export function createApiRouter(deps: RouterDeps): Router {
         const order = await createOrder(
           {
             prisma: deps.prisma,
+            redis: deps.redis,
             swiggy: deps.swiggy,
             clock: deps.clock,
             config: deps.config,
@@ -63,6 +70,34 @@ export function createApiRouter(deps: RouterDeps): Router {
           studentId,
         );
         res.status(201).json(order);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/orders/:id/cancel",
+    requireRole(deps.config, "student"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const studentId = req.session?.studentId;
+        if (!studentId) {
+          throw new DomainError("UNAUTHENTICATED", "Student session required");
+        }
+        const orderId = String(req.params.id ?? "");
+        const order = await cancelOrder(
+          {
+            prisma: deps.prisma,
+            redis: deps.redis,
+            swiggy: deps.swiggy,
+            clock: deps.clock,
+            config: deps.config,
+          },
+          orderId,
+          studentId,
+        );
+        res.status(200).json(order);
       } catch (err) {
         next(err);
       }

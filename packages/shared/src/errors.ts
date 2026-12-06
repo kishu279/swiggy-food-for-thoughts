@@ -18,6 +18,7 @@ export type ErrorCode =
   | "SWIGGY_REJECTED"
   | "SWIGGY_UNAVAILABLE"
   | "SWIGGY_TIMEOUT"
+  | "REDIS_UNAVAILABLE"
   | "NOT_SUPPORTED"
   | "INTERNAL";
 

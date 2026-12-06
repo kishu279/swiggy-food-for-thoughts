@@ -32,6 +32,17 @@ export const TERMINAL_STATUSES: readonly OrderStatus[] = [
   "CANCELLED",
 ] as const;
 
+export const CAPACITY_STATUSES: readonly OrderStatus[] = [
+  "CREATED",
+  "CONFIRMED",
+  "ASSIGNED",
+  "AT_HUB",
+  "READY",
+  "PICKED_UP",
+  "REDIRECTED",
+  "FAILED_PICKUP",
+] as const;
+
 export const TRANSITIONS: Readonly<
   Record<OrderStatus, Readonly<Partial<Record<OrderEvent, OrderStatus>>>>
 > = {

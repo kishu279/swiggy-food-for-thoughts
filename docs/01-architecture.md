@@ -81,6 +81,7 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | `GET /hubs` | student | List hubs | 200 | |
 | `GET /slots?hubId=` | student | Slots with remaining capacity | 200 | 400 |
 | `POST /orders` | student | Create order (hub, slot, pickupMode) | 201 | 409 `SLOT_FULL`, 400 |
+| `POST /orders/:id/cancel` | student | Cancel own order (`CREATED\|CONFIRMED\|ASSIGNED`) | 200 | 404, 409 `ILLEGAL_TRANSITION` |
 | `GET /orders/:id` | student | Order detail | 200 | 404 |
 | `POST /groups/:id/join` | student | Join/confirm group membership | 200 | 404, 409 |
 | `GET /groups/:id` | student | Group state and members count | 200 | 404 |
@@ -105,6 +106,7 @@ Error body is always `{ code: string, message: string }` (never a stack trace; u
 | `SWIGGY_REJECTED` | 422 |
 | `NOT_SUPPORTED` | 501 |
 | `SWIGGY_UNAVAILABLE` | 502 |
+| `REDIS_UNAVAILABLE` | 503 |
 | `SWIGGY_TIMEOUT` | 504 |
 | `INTERNAL` | 500 |
 
@@ -128,10 +130,11 @@ Error body is always `{ code: string, message: string }` (never a stack trace; u
 | `risk:lastrun` | string | Timestamp of last scorer run | Ephemeral |
 
 **Slot booking algorithm (must be exactly this):**
-1. `n = INCR slot:{id}:booked`
-2. If `n > slot.capacity` → `DECR`, throw `SLOT_FULL`
-3. Insert `Order` in a DB transaction; on failure → `DECR` and rethrow
-4. On `cancel`, `DECR` (never below 0)
+1. `ensureCounter(slot)`: `SET slot:{id}:booked <dbCount> NX` seeded from DB count of `CAPACITY_STATUSES` (every status except `CANCELLED`)
+2. `n = INCR slot:{id}:booked`
+3. If `n > slot.capacity` → `DECR` (via floor-at-zero Lua), throw `SLOT_FULL`
+4. `SwiggyPort.placeOrder` + DB transaction (`Order` + `MetricEvent`); on any failure after `INCR` → `DECR` (floor-at-zero Lua) and rethrow
+5. On `cancel`, `DECR` via floor-at-zero Lua (never below 0). Redis unavailable fails closed with `REDIS_UNAVAILABLE` (503).
 
 ## 7. QR pickup token spec
 
