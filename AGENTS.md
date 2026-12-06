@@ -94,7 +94,7 @@ Deps: <pkg@exact, ...>           (omit if none)
 
 Types: `feat fix chore docs test refactor`.
 Scopes: `repo ci db shared api slots dispatch groups realtime rider qr web risk redirect ai swiggy feedback metrics impact demo deps`.
-Every commit leaves `pnpm check` green. If a commit cannot, split it.
+Every commit leaves `pnpm check` green. If a commit cannot, split it. A commit made while `pnpm check` fails is a deviation.
 
 ## 7. Definition of done (per phase)
 
