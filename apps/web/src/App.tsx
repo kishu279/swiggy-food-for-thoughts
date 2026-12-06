@@ -20,7 +20,7 @@ import {
   fetchOrder,
   fetchOrders,
   fetchSlots,
-  setGroupOptIn,
+  joinGroupTracking,
 } from "./lib/api.js";
 import {
   createCampusSocket,
@@ -271,6 +271,7 @@ function OrderTrackingPage() {
   const [order, setOrder] = useState<OrderDto | null>(null);
   const [group, setGroup] = useState<GroupDto | null>(null);
   const [connected, setConnected] = useState(false);
+  const [optedIn, setOptedIn] = useState(false);
   const [lastRedirect, setLastRedirect] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -358,17 +359,16 @@ function OrderTrackingPage() {
     };
   }, [id, groupId]);
 
-  async function handleOptInToggle() {
+  async function handleOptIn() {
     if (!order || !group) {
       return;
     }
-    const me = group.orders.find((item) => item.id === order.id);
-    const nextOptIn = !(me?.optedIn ?? false);
     try {
-      const updated = await setGroupOptIn(group.id, order.id, nextOptIn);
+      const updated = await joinGroupTracking(group.id, order.id);
       setGroup(updated);
+      setOptedIn(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update opt-in");
+      setError(err instanceof Error ? err.message : "Failed to join group");
     }
   }
 
@@ -390,8 +390,6 @@ function OrderTrackingPage() {
       </section>
     );
   }
-
-  const currentMember = group?.orders.find((item) => item.id === order.id);
 
   return (
     <div className="stack">
@@ -418,16 +416,17 @@ function OrderTrackingPage() {
           <p>
             Group Status: <span className="badge">{group.status}</span> •
             Members: <strong>{group.memberCount}</strong> • Shared tracking
-            opted-in: <strong>{group.optedInCount}</strong>
+            opted-in: <strong>{group.optedInCount ?? 0}</strong>
           </p>
           <div className="row">
             <button
               type="button"
               className="secondary"
-              onClick={() => void handleOptInToggle()}
+              disabled={optedIn}
+              onClick={() => void handleOptIn()}
             >
-              {currentMember?.optedIn
-                ? "Leave shared tracking"
+              {optedIn
+                ? "Opted in to shared tracking"
                 : "Opt in to shared tracking"}
             </button>
           </div>

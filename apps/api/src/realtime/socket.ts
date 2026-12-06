@@ -133,11 +133,11 @@ export class SocketEventBus implements EventBus {
       status: event.status,
       at: event.at.toISOString(),
     };
-    const rooms = [`order:${event.orderId}`, `hub:${event.hubId}`];
+    let target = this.io.to(`order:${event.orderId}`).to(`hub:${event.hubId}`);
     if (event.groupId) {
-      rooms.push(`group:${event.groupId}`);
+      target = target.to(`group:${event.groupId}`);
     }
-    this.io.to(rooms).emit(SOCKET_EVENTS.ORDER_STATUS, payload);
+    target.emit(SOCKET_EVENTS.ORDER_STATUS, payload);
   }
 
   publishGroupUpdated(event: GroupUpdatedEvent): void {

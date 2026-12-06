@@ -9,7 +9,7 @@ export interface HubDto {
   name: string;
   lat: number;
   lng: number;
-  active: boolean;
+  capacityPerSlot: number;
 }
 
 export interface SlotDto {
@@ -42,12 +42,7 @@ export interface GroupDto {
   slotId: string;
   status: GroupStatus;
   memberCount: number;
-  optedInCount: number;
-  orders: Array<{
-    id: string;
-    status: OrderStatus;
-    optedIn: boolean;
-  }>;
+  optedInCount?: number;
 }
 
 export class ApiClientError extends Error {
@@ -88,8 +83,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export async function demoLogin(
   role: DemoRole,
   studentId?: string,
-): Promise<{ role: DemoRole; studentId?: string }> {
-  return request("/auth/demo-login", {
+): Promise<void> {
+  await request<null>("/auth/demo", {
     method: "POST",
     body: JSON.stringify(
       role === "student" ? { role, studentId: studentId ?? "stu-1" } : { role },
@@ -98,27 +93,19 @@ export async function demoLogin(
 }
 
 export async function fetchHubs(): Promise<HubDto[]> {
-  const res = await request<{ hubs: HubDto[] }>("/hubs");
-  return res.hubs;
+  return request<HubDto[]>("/hubs");
 }
 
 export async function fetchSlots(hubId: string): Promise<SlotDto[]> {
-  const res = await request<{ slots: SlotDto[] }>(
-    `/slots?hubId=${encodeURIComponent(hubId)}`,
-  );
-  return res.slots;
+  return request<SlotDto[]>(`/slots?hubId=${encodeURIComponent(hubId)}`);
 }
 
 export async function fetchOrders(): Promise<OrderDto[]> {
-  const res = await request<{ orders: OrderDto[] }>("/orders");
-  return res.orders;
+  return request<OrderDto[]>("/orders");
 }
 
 export async function fetchOrder(orderId: string): Promise<OrderDto> {
-  const res = await request<{ order: OrderDto }>(
-    `/orders/${encodeURIComponent(orderId)}`,
-  );
-  return res.order;
+  return request<OrderDto>(`/orders/${encodeURIComponent(orderId)}`);
 }
 
 export async function createOrder(input: {
@@ -126,34 +113,25 @@ export async function createOrder(input: {
   slotId: string;
   swiggyOrderRef: string;
 }): Promise<OrderDto> {
-  const res = await request<{ order: OrderDto }>("/orders", {
+  return request<OrderDto>("/orders", {
     method: "POST",
     body: JSON.stringify({
       ...input,
       pickupMode: "HUB",
     }),
   });
-  return res.order;
 }
 
 export async function fetchGroup(groupId: string): Promise<GroupDto> {
-  const res = await request<{ group: GroupDto }>(
-    `/groups/${encodeURIComponent(groupId)}`,
-  );
-  return res.group;
+  return request<GroupDto>(`/groups/${encodeURIComponent(groupId)}`);
 }
 
-export async function setGroupOptIn(
+export async function joinGroupTracking(
   groupId: string,
   orderId: string,
-  optIn: boolean,
 ): Promise<GroupDto> {
-  const res = await request<{ group: GroupDto }>(
-    `/groups/${encodeURIComponent(groupId)}/join`,
-    {
-      method: "POST",
-      body: JSON.stringify({ orderId, optIn }),
-    },
-  );
-  return res.group;
+  return request<GroupDto>(`/groups/${encodeURIComponent(groupId)}/join`, {
+    method: "POST",
+    body: JSON.stringify({ orderId }),
+  });
 }
