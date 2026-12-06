@@ -1,4 +1,5 @@
 import {
+  AssignSlotInputSchema,
   CreateOrderInputSchema,
   DomainError,
   GetSlotsQuerySchema,
@@ -8,6 +9,7 @@ import type { PrismaClient } from "@prisma/client";
 import { Router, type NextFunction, type Response } from "express";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
+import { assignSlotBatch } from "../dispatch/batch.js";
 import {
   createOrder,
   cancelOrder,
@@ -136,6 +138,25 @@ export function createApiRouter(deps: RouterDeps): Router {
         const orderId = String(req.params.id ?? "");
         const order = await getOrderForSession(deps.prisma, orderId, session);
         res.status(200).json(order);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/dispatch/slots/:slotId/assign",
+    requireRole(deps.config, "hub"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const input = AssignSlotInputSchema.parse(req.body);
+        const slotId = String(req.params.slotId ?? "");
+        const result = await assignSlotBatch(
+          { prisma: deps.prisma, clock: deps.clock },
+          slotId,
+          input.riderId,
+        );
+        res.status(200).json(result);
       } catch (err) {
         next(err);
       }
