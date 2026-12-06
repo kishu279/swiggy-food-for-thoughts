@@ -79,7 +79,7 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 |---|---|---|---|---|
 | `POST /auth/demo` | any | Set role cookie | 204 | 400 |
 | `GET /hubs` | student | List hubs | 200 | |
-| `GET /slots?hubId=` | student | Slots with remaining capacity | 200 | 400 |
+| `GET /slots?hubId=` | student\|rider\|hub | Slots with booked and remaining capacity | 200 | 400, 404 |
 | `POST /orders` | student | Create order (hub, slot, pickupMode) | 201 | 409 `SLOT_FULL`, 400 |
 | `POST /orders/:id/cancel` | student | Cancel own order (`CREATED\|CONFIRMED\|ASSIGNED`) | 200 | 404, 409 `ILLEGAL_TRANSITION` |
 | `GET /orders/:id` | student | Order detail | 200 | 404 |

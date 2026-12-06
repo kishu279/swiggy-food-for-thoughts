@@ -1,6 +1,7 @@
 import {
   CreateOrderInputSchema,
   DomainError,
+  GetSlotsQuerySchema,
   HubDtoSchema,
 } from "@campus-drop/shared";
 import type { PrismaClient } from "@prisma/client";
@@ -12,6 +13,7 @@ import {
   cancelOrder,
   getOrderForSession,
 } from "../domain/orders.js";
+import { listSlotsForHub } from "../domain/slots.js";
 import type { CampusRedis } from "../redis/client.js";
 import type { SwiggyPort } from "../swiggy/port.js";
 import {
@@ -42,6 +44,24 @@ export function createApiRouter(deps: RouterDeps): Router {
           orderBy: { id: "asc" },
         });
         res.status(200).json(hubs.map((h) => HubDtoSchema.parse(h)));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/slots",
+    requireRole(deps.config, "student", "rider", "hub"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const query = GetSlotsQuerySchema.parse(req.query);
+        const slots = await listSlotsForHub(
+          deps.prisma,
+          deps.redis,
+          query.hubId,
+        );
+        res.status(200).json(slots);
       } catch (err) {
         next(err);
       }
