@@ -1,0 +1,132 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import {
+  DemoAuthInputSchema,
+  DomainError,
+  type DemoRole,
+} from "@campus-drop/shared";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
+import type { AppConfig } from "../config.js";
+
+export const SESSION_COOKIE_NAME = "cd_session";
+
+export interface DemoSession {
+  role: DemoRole;
+  studentId?: string;
+}
+
+export interface AuthenticatedRequest extends Request {
+  session?: DemoSession;
+}
+
+function signPayload(payloadB64: string, secret: string): string {
+  return createHmac("sha256", secret).update(payloadB64).digest("base64url");
+}
+
+export function createSessionToken(
+  session: DemoSession,
+  secret: string,
+): string {
+  const payloadB64 = Buffer.from(JSON.stringify(session), "utf8").toString(
+    "base64url",
+  );
+  const sig = signPayload(payloadB64, secret);
+  return `${payloadB64}.${sig}`;
+}
+
+export function verifySessionToken(
+  token: string,
+  secret: string,
+): DemoSession | null {
+  const dotIdx = token.indexOf(".");
+  if (dotIdx <= 0) return null;
+  const payloadB64 = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  if (!payloadB64 || !sig) return null;
+
+  const expectedSig = signPayload(payloadB64, secret);
+  const sigBuf = Buffer.from(sig, "utf8");
+  const expectedBuf = Buffer.from(expectedSig, "utf8");
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+  try {
+    const raw = JSON.parse(
+      Buffer.from(payloadB64, "base64url").toString("utf8"),
+    ) as unknown;
+    const parsed = DemoAuthInputSchema.safeParse(raw);
+    if (!parsed.success) return null;
+    if (parsed.data.studentId !== undefined) {
+      return { role: parsed.data.role, studentId: parsed.data.studentId };
+    }
+    return { role: parsed.data.role };
+  } catch {
+    return null;
+  }
+}
+
+export function extractCookie(
+  cookieHeader: string | undefined,
+  name: string,
+): string | undefined {
+  if (!cookieHeader) return undefined;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key === name) {
+      return decodeURIComponent(part.slice(eqIdx + 1).trim());
+    }
+  }
+  return undefined;
+}
+
+export function createDemoAuthHandler(config: AppConfig): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const input = DemoAuthInputSchema.parse(req.body);
+      const session: DemoSession =
+        input.role === "student"
+          ? { role: "student", studentId: input.studentId ?? "student-1" }
+          : { role: input.role };
+      const token = createSessionToken(session, config.COOKIE_SECRET);
+      res.cookie(SESSION_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: config.NODE_ENV === "production",
+      });
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+export function requireRole(
+  config: AppConfig,
+  ...roles: readonly DemoRole[]
+): RequestHandler {
+  return (
+    req: AuthenticatedRequest,
+    _res: Response,
+    next: NextFunction,
+  ): void => {
+    const rawToken = extractCookie(req.headers.cookie, SESSION_COOKIE_NAME);
+    if (!rawToken) {
+      next(new DomainError("UNAUTHENTICATED", "Authentication required"));
+      return;
+    }
+    const session = verifySessionToken(rawToken, config.COOKIE_SECRET);
+    if (!session) {
+      next(new DomainError("UNAUTHENTICATED", "Invalid session cookie"));
+      return;
+    }
+    if (!roles.includes(session.role)) {
+      next(new DomainError("FORBIDDEN", "Insufficient role permissions"));
+      return;
+    }
+    req.session = session;
+    next();
+  };
+}
