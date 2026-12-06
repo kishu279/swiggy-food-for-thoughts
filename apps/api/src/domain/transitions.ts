@@ -1,4 +1,5 @@
 import {
+  DomainError,
   transition,
   type MetricEventType,
   type OrderEvent,
@@ -30,14 +31,21 @@ export async function applyTransition(
 ): Promise<OrderStatus> {
   const nextStatus = transition(order, event, { now: hooks.now });
 
-  await tx.order.update({
-    where: { id: order.id },
+  const result = await tx.order.updateMany({
+    where: { id: order.id, status: order.status },
     data: {
       status: nextStatus,
       ...(nextStatus === "READY" ? { readyAt: hooks.now } : {}),
       ...(nextStatus === "PICKED_UP" ? { pickedUpAt: hooks.now } : {}),
     },
   });
+
+  if (result.count === 0) {
+    throw new DomainError(
+      "ILLEGAL_TRANSITION",
+      `Concurrent or stale state for order "${order.id}" (expected "${order.status}")`,
+    );
+  }
 
   const metricType = METRIC_BY_EVENT[event];
   if (metricType !== undefined) {

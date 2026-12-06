@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { parseConfig, type AppConfig } from "../src/config.js";
+import { applyTransition } from "../src/domain/transitions.js";
 import { createLogger } from "../src/logger.js";
 import { MockSwiggyAdapter } from "../src/swiggy/mock.js";
 
@@ -53,6 +54,10 @@ describe("Orders API & Enum Contracts", () => {
   });
 
   beforeEach(async () => {
+    const dbName = new URL(TEST_DB_URL).pathname.replace(/^\//, "");
+    if (!dbName.endsWith("_test")) {
+      throw new Error(`Refusing to truncate non-test database "${dbName}"`);
+    }
     swiggy.reset();
     await prisma.$executeRawUnsafe(
       'TRUNCATE TABLE "MetricEvent", "Feedback", "Redirect", "RiskEvent", "PickupToken", "GroupMember", "Order", "Group", "Slot", "Hub", "Campus" CASCADE',
@@ -278,5 +283,37 @@ describe("Orders API & Enum Contracts", () => {
     expect(() => parseConfig({ PORT: "not-a-number" })).toThrowError(
       /Invalid environment configuration/,
     );
+  });
+
+  it("applyTransition CAS: two concurrent transitions from same state yield exactly one success", async () => {
+    const agent = request.agent(app);
+    await agent
+      .post("/auth/demo")
+      .send({ role: "student", studentId: "stu-cas" })
+      .expect(204);
+
+    const created = await agent
+      .post("/orders")
+      .send({ hubId: "hub-gate", slotId: "hub-gate-s1", pickupMode: "HUB" })
+      .expect(201);
+
+    const snapshot = {
+      id: created.body.id as string,
+      status: "CONFIRMED" as const,
+    };
+
+    const results = await Promise.allSettled([
+      prisma.$transaction((tx) =>
+        applyTransition(tx, snapshot, "cancel", { now: fixedNow }),
+      ),
+      prisma.$transaction((tx) =>
+        applyTransition(tx, snapshot, "cancel", { now: fixedNow }),
+      ),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
   });
 });
