@@ -45,10 +45,15 @@ Rules:
 - `T-DS-01` `planBatches()` pure grouping of `CONFIRMED` orders by `(hubId, slotId)`
 - `T-DS-02` `POST /dispatch/slots/:slotId/assign` transitions `CONFIRMED → ASSIGNED`, sets `riderId`, is idempotent, returns `403` for a student
 
-**Realtime (P4)**
+**Realtime & Groups (P4)**
+- `U-GR-01` `deriveGroupStatus()` derives `FORMING`, `ASSIGNED`, `AT_HUB`, `CLOSED` deterministically from member order statuses
+- `T-GR-01` auto-groups orders for same `(hubId, slotId)` and isolates different slots
+- `T-GR-02` `POST /groups/:id/join` toggles opt-in and rejects non-owner student with `403 FORBIDDEN`
+- `T-GR-03` group status follows dispatch (`ASSIGNED`) and cancel (`CLOSED`); `GET /orders` scopes to student
 - `T-RT-01` two group clients receive the same `order.status`, p95 under 1000 ms over 50 runs
 - `T-RT-02` a client outside the group receives nothing
 - `T-RT-03` joining a room the user may not access is rejected
+- `T-RT-04` `group.updated` fans out on second member join and dispatch
 
 **QR (P5)**
 - `T-QR-01` valid scan → 200 and `PICKED_UP`

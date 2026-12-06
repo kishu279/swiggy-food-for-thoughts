@@ -1,6 +1,8 @@
 import {
+  deriveGroupStatus,
   DomainError,
   transition,
+  type GroupStatus,
   type MetricEventType,
   type OrderEvent,
   type OrderStatus,
@@ -10,11 +12,21 @@ import type { Prisma } from "@prisma/client";
 
 export interface TransitionHooks {
   now: Date;
-  emitOrderStatus?: (payload: {
-    orderId: string;
-    status: OrderStatus;
-    at: Date;
-  }) => void;
+}
+
+export interface GroupSnapshot {
+  groupId: string;
+  memberCount: number;
+  status: GroupStatus;
+}
+
+export interface TransitionOutcome {
+  orderId: string;
+  hubId: string;
+  groupId: string | null;
+  status: OrderStatus;
+  at: Date;
+  groupUpdate?: GroupSnapshot;
 }
 
 const METRIC_BY_EVENT: Partial<Record<OrderEvent, MetricEventType>> = {
@@ -23,13 +35,32 @@ const METRIC_BY_EVENT: Partial<Record<OrderEvent, MetricEventType>> = {
   flag_failed: "failed_pickup",
 };
 
+export async function syncGroupStatusInTx(
+  tx: Prisma.TransactionClient,
+  groupId: string,
+): Promise<GroupSnapshot> {
+  await tx.$queryRaw`SELECT id FROM "Group" WHERE id = ${groupId} FOR UPDATE`;
+  const members = await tx.order.findMany({
+    where: { groupId },
+    select: { status: true },
+  });
+  const statuses = members.map((m) => m.status);
+  const status = deriveGroupStatus(statuses);
+  const memberCount = statuses.filter((s) => s !== "CANCELLED").length;
+  await tx.group.update({
+    where: { id: groupId },
+    data: { status },
+  });
+  return { groupId, memberCount, status };
+}
+
 export async function applyTransition(
   tx: Prisma.TransactionClient,
   order: StatefulOrder,
   event: OrderEvent,
   hooks: TransitionHooks,
   extraData?: { riderId?: string },
-): Promise<OrderStatus> {
+): Promise<TransitionOutcome> {
   const nextStatus = transition(order, event, { now: hooks.now });
 
   const result = await tx.order.updateMany({
@@ -63,11 +94,22 @@ export async function applyTransition(
     });
   }
 
-  hooks.emitOrderStatus?.({
-    orderId: order.id,
-    status: nextStatus,
-    at: hooks.now,
+  const orderRow = await tx.order.findUniqueOrThrow({
+    where: { id: order.id },
+    select: { hubId: true, groupId: true },
   });
 
-  return nextStatus;
+  let groupUpdate: GroupSnapshot | undefined;
+  if (orderRow.groupId !== null) {
+    groupUpdate = await syncGroupStatusInTx(tx, orderRow.groupId);
+  }
+
+  return {
+    orderId: order.id,
+    hubId: orderRow.hubId,
+    groupId: orderRow.groupId,
+    status: nextStatus,
+    at: hooks.now,
+    ...(groupUpdate ? { groupUpdate } : {}),
+  };
 }

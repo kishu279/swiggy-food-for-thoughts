@@ -24,10 +24,10 @@ enum OrderStatus {
 }
 
 enum GroupStatus {
-  OPEN
+  FORMING
   ASSIGNED
   AT_HUB
-  COMPLETED
+  CLOSED
 }
 
 model Campus {
@@ -93,7 +93,7 @@ model Group {
   id      String        @id
   hubId   String
   slotId  String
-  status  GroupStatus   @default(OPEN)
+  status  GroupStatus   @default(FORMING)
   hub     Hub           @relation(fields: [hubId], references: [id])
   slot    Slot          @relation(fields: [slotId], references: [id])
   orders  Order[]
@@ -104,9 +104,10 @@ model Group {
 
 model GroupMember {
   groupId String
-  orderId String @unique
-  group   Group  @relation(fields: [groupId], references: [id])
-  order   Order  @relation(fields: [orderId], references: [id])
+  orderId String  @unique
+  optedIn Boolean @default(false)
+  group   Group   @relation(fields: [groupId], references: [id])
+  order   Order   @relation(fields: [orderId], references: [id])
 
   @@id([groupId, orderId])
 }

@@ -1,7 +1,7 @@
 # Campus Drop — Progress State
 
-- **Current phase:** P3 complete (merged to `develop`); ready for P4 on `"go P4"`.
+- **Current phase:** P4 complete (merged to `develop`); ready for P5 on `"go P5"`.
 - **Branch:** `develop`
-- **Last commit:** P3 merge to `develop`
-- **Next task:** Wait for `"go P4"`, then cut `phase/p4-groups-realtime` from `develop` and implement auto-grouping on `(hubId, slotId)`, `POST /groups/:id/join`, `GET /groups/:id`, Socket.io server with Redis adapter + room auth, `order.status`/`group.updated` emissions, and Vite student tracking screen.
-- **Open decisions / blockers:** None (`D-001`..`D-007` logged in `docs/decisions.md`).
+- **Last commit:** P4 merge to `develop`
+- **Next task:** Wait for `"go P5"`, then cut `phase/p5-qr-pickup` from `develop` and implement rider/hub transitions, single-use HMAC QR token generation & atomic verification, and rider/hub web views.
+- **Open decisions / blockers:** None (`D-001`..`D-009` logged in `docs/decisions.md`).

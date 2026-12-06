@@ -1,0 +1,6 @@
+
+/home/k1shu/Desktop/codes/swiggy-food-for-thoughts/packages/shared/src/index.ts
+  1:1  error  'node:crypto' import is restricted from being used by a pattern. packages/shared must stay browser-safe and cannot import node:* built-ins  no-restricted-imports
+
+✖ 1 problem (1 error, 0 warnings)
+

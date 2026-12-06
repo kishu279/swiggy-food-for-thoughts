@@ -13,7 +13,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint . && prettier --check .",
     "test": "vitest run scripts/check-pins.test.mjs && pnpm -r test",
-    "check": "pnpm check:pins && pnpm db:generate && pnpm typecheck && pnpm lint && pnpm test",
+    "check": "pnpm check:pins && pnpm db:generate && pnpm typecheck && pnpm lint && pnpm test && pnpm --filter @campus-drop/web build",
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

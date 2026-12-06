@@ -43,8 +43,8 @@ campus-drop/
 | `Hub` | id, campusId, name, lat, lng, capacityPerSlot | Gate, hostel lobby, library |
 | `Slot` | id, hubId, startsAt, endsAt, capacity | Capacity is the hard cap for F3 |
 | `Order` | id, studentId, hubId, slotId, groupId?, riderId?, pickupMode, status, swiggyOrderRef, holdUntil, createdAt, readyAt?, pickedUpAt? | `status` only changes via `transition()`; `holdUntil` defaults to `slot.endsAt + HOLD_MINUTES` |
-| `Group` | id, hubId, slotId, status | Unique on `(hubId, slotId)` |
-| `GroupMember` | groupId, orderId | Unique on `orderId` |
+| `Group` | id, hubId, slotId, status | Unique on `(hubId, slotId)`; `status`: `FORMING\|ASSIGNED\|AT_HUB\|CLOSED` |
+| `GroupMember` | groupId, orderId, optedIn | Unique on `orderId`; `optedIn` boolean default `false` |
 | `PickupToken` | id, orderId, nonce, expiresAt, usedAt? | Unique on `orderId`; single use |
 | `RiskEvent` | id, orderId, score, factors(json), action, at | Audit trail for F4 |
 | `Redirect` | id, orderId, fromHubId, fromSlotId, toHubId, toSlotId, action, at | Redirect audit trail and target assignment |
@@ -81,6 +81,7 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | `GET /hubs` | student | List hubs | 200 | |
 | `GET /slots?hubId=` | student\|rider\|hub | Slots with booked and remaining capacity | 200 | 400, 404 |
 | `POST /orders` | student | Create order (hub, slot, pickupMode) | 201 | 409 `SLOT_FULL`, 400 |
+| `GET /orders` | student | List caller's own orders (including `groupId`) | 200 | |
 | `POST /orders/:id/cancel` | student | Cancel own order (`CREATED\|CONFIRMED\|ASSIGNED`) | 200 | 404, 409 `ILLEGAL_TRANSITION` |
 | `GET /orders/:id` | student | Order detail | 200 | 404 |
 | `POST /groups/:id/join` | student | Join/confirm group membership | 200 | 404, 409 |
