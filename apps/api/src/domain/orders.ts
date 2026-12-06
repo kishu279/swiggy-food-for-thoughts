@@ -7,6 +7,7 @@ import {
   type OrderStatus,
 } from "@campus-drop/shared";
 import type { PrismaClient } from "@prisma/client";
+import type { Logger } from "pino";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import type { DemoSession } from "../http/auth.js";
@@ -24,6 +25,7 @@ export interface OrderServiceDeps {
   swiggy: SwiggyPort;
   clock: Clock;
   config: AppConfig;
+  logger: Logger;
   emitOrderStatus?: (payload: {
     orderId: string;
     status: OrderStatus;
@@ -93,6 +95,7 @@ export async function createOrder(
 
   await bookSlotCapacity(deps.redis, deps.prisma, slot.id, slot.capacity);
 
+  const orderId = `ord-${randomUUID()}`;
   try {
     const swiggyResult = await deps.swiggy.placeOrder({
       studentId,
@@ -102,7 +105,6 @@ export async function createOrder(
     });
 
     const now = deps.clock.now();
-    const orderId = `ord-${randomUUID()}`;
     const confirmedStatus = transition(
       { id: orderId, status: "CREATED" },
       "confirm",
@@ -147,7 +149,24 @@ export async function createOrder(
 
     return toOrderDto(created);
   } catch (err) {
-    await decrSlotCounter(deps.redis, slot.id).catch(() => undefined);
+    try {
+      await decrSlotCounter(deps.redis, slot.id);
+    } catch (compErr) {
+      const at = deps.clock.now();
+      deps.logger.error(
+        { slotId: slot.id, orderId, err: compErr },
+        "Slot counter compensation failed",
+      );
+      await deps.prisma.metricEvent
+        .create({
+          data: {
+            id: `me-comp-fail-${orderId}-${at.getTime()}`,
+            type: "counter_compensation_failed",
+            at,
+          },
+        })
+        .catch(() => undefined);
+    }
     throw err;
   }
 }

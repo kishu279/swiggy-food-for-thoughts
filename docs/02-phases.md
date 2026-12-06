@@ -87,7 +87,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 5. Integration tests against real Postgres via Docker
 
 **Deps (names):** express, @types/express, cors, helmet, pino, supertest
-**Gate:** `pnpm --filter api test -- orders`
+**Gate:** `pnpm --filter @campus-drop/api exec vitest run test/orders.test.ts`
 **PASS:** `T-API-01..04` pass. `POST /orders` with a hub returns 201 and status `CONFIRMED`. Invalid body returns 400 with the `{code,message}` shape.
 **Commits**
 - `feat(api): config, logger and error mapping`
@@ -108,7 +108,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 5. Concurrency test
 
 **Deps (names):** ioredis
-**Gate:** `pnpm --filter api test -- slots`
+**Gate:** `pnpm --filter @campus-drop/api exec vitest run test/slots.test.ts`
 **PASS:** `T-CC-01` — 50 parallel bookings against capacity 10 yield exactly 10 successes and 40 `SLOT_FULL`; Redis counter equals 10; DB order count for the slot equals 10. Run it 20 times in a loop with 0 failures.
 **Commits**
 - `feat(slots): capacity-aware booking with redis counter`
@@ -130,7 +130,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 5. Web: Vite app shell, router, student tracking screen that subscribes to its group room
 
 **Deps (names):** socket.io, @socket.io/redis-adapter, socket.io-client, react, react-dom, react-router-dom, vite, @vitejs/plugin-react
-**Gate:** `pnpm --filter api test -- realtime` and manual: open two browser tabs as two students in one group, trigger a rider status change via the API.
+**Gate:** `pnpm --filter @campus-drop/api exec vitest run test/realtime.test.ts` and manual: open two browser tabs as two students in one group, trigger a rider status change via the API.
 **PASS:** `T-RT-01` — both clients receive the same `order.status` within 1000 ms (p95 across 50 runs). A client not in the group receives nothing (`T-RT-02`).
 **Commits**
 - `feat(groups): auto-group by hub and slot`
@@ -150,7 +150,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 4. Web: student QR screen (render), hub scan screen (camera or paste-token fallback)
 
 **Deps (names):** qrcode (render), one maintained browser QR scanner library (verify last publish date with `pnpm view <pkg> time.modified` before choosing)
-**Gate:** `pnpm --filter api test -- qr` plus `pnpm --filter api test -- pickup`
+**Gate:** `pnpm --filter @campus-drop/api exec vitest run test/qr.test.ts` plus `pnpm --filter @campus-drop/api exec vitest run test/pickup.test.ts`
 **PASS:** `T-QR-01..05` — valid scan → 200 and `PICKED_UP`; second scan → 409 `TOKEN_USED`; tampered MAC → 400; expired (via injected Clock) → 410; verify p95 under 100 ms.
 **Commits**
 - `feat(rider): hub arrival transitions for a group`
@@ -172,7 +172,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 5. Tests for each scenario
 
 **Deps (names):** bullmq, @anthropic-ai/sdk
-**Gate:** `pnpm --filter api test -- risk`
+**Gate:** `pnpm --filter @campus-drop/api exec vitest run test/risk.test.ts`
 **PASS:** `T-RK-01..06` — each seeded scenario yields its expected action; with the AI flag off and with a forced LLM timeout, the same scenarios still pass; the model can never change the selected action (`T-RK-06`).
 **Commits**
 - `feat(risk): deterministic pickup-failure scoring`
@@ -192,7 +192,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 3. `GET /metrics/summary`
 
 **Deps (names):** none new
-**Gate:** `pnpm --filter api test -- metrics`
+**Gate:** `pnpm --filter @campus-drop/api exec vitest run test/metrics.test.ts`
 **PASS:** `T-MT-01..03` — after a scripted run of N orders, the summary counts equal the known N-derived expectations exactly.
 **Commits**
 - `feat(feedback): post-pickup rating`

@@ -394,4 +394,84 @@ describe("Slots, Concurrency & Dispatch", () => {
       .expect(200);
     expect(second.body).toEqual({ slotId: "hub-gate-s1", assignedCount: 0 });
   });
+
+  it("compensation uses floor-at-zero decrement (never goes below 0 on Swiggy failure after key reset)", async () => {
+    const resetAndFailSwiggy = {
+      getRestaurant: (id: string) => swiggy.getRestaurant(id),
+      setPrepWindow: (ref: string, readyBy: Date) =>
+        swiggy.setPrepWindow(ref, readyBy),
+      requestBatchPickup: (
+        input: Parameters<typeof swiggy.requestBatchPickup>[0],
+      ) => swiggy.requestBatchPickup(input),
+      grantReward: (input: Parameters<typeof swiggy.grantReward>[0]) =>
+        swiggy.grantReward(input),
+      placeOrder: async () => {
+        await redis.set(slotBookedKey("hub-gate-s1"), "0");
+        const { DomainError } = await import("@campus-drop/shared");
+        throw new DomainError("SWIGGY_UNAVAILABLE", "Injected failure");
+      },
+    };
+    const testApp = createApp({
+      config,
+      prisma,
+      redis,
+      swiggy: resetAndFailSwiggy,
+      clock,
+      logger,
+    });
+
+    await request(testApp)
+      .post("/orders")
+      .set("Cookie", studentCookie("stu-comp-floor"))
+      .send({ hubId: "hub-gate", slotId: "hub-gate-s1", pickupMode: "HUB" })
+      .expect(502);
+
+    expect(await redis.get(slotBookedKey("hub-gate-s1"))).toBe("0");
+  });
+
+  it("T-CC-07 forced compensation failure logs error, writes MetricEvent, and still rethrows original error", async () => {
+    const errorCalls: unknown[][] = [];
+    const spyLogger = Object.assign(Object.create(logger), {
+      error: (...args: unknown[]) => {
+        errorCalls.push(args);
+      },
+    });
+    const brokenDecrRedis = new Proxy(redis, {
+      get(target, prop, receiver) {
+        if (prop === "decrFloorZero") {
+          return async () => {
+            throw new Error("Simulated Lua failure");
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    swiggy.failNext("placeOrder", "SWIGGY_UNAVAILABLE");
+
+    const testApp = createApp({
+      config,
+      prisma,
+      redis: brokenDecrRedis,
+      swiggy,
+      clock,
+      logger: spyLogger,
+    });
+
+    const res = await request(testApp)
+      .post("/orders")
+      .set("Cookie", studentCookie("stu-cc07"))
+      .send({ hubId: "hub-gate", slotId: "hub-gate-s1", pickupMode: "HUB" })
+      .expect(502);
+
+    expect(res.body.code).toBe("SWIGGY_UNAVAILABLE");
+    expect(errorCalls.length).toBeGreaterThanOrEqual(1);
+    const meta = errorCalls[0]?.[0] as Record<string, unknown>;
+    expect(meta.slotId).toBe("hub-gate-s1");
+    expect(typeof meta.orderId).toBe("string");
+
+    const metric = await prisma.metricEvent.findFirst({
+      where: { type: "counter_compensation_failed" },
+    });
+    expect(metric).not.toBeNull();
+  });
 });

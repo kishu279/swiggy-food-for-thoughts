@@ -1,0 +1,37 @@
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/api
+
+No test files found, exiting with code 1
+
+filter: test/orders.test.ts
+include: **/*.{test,spec}.?(c|m)[jt]s?(x)
+exclude:  **/node_modules/**, **/.git/**
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: Postgres not reachable at localhost:5432; run docker compose up -d
+ ❯ Object.setup test/global-setup.ts:50:11
+     48|     await client.connect();
+     49|   } catch {
+     50|     throw new Error(
+       |           ^
+     51|       `Postgres not reachable at ${parsed.host}; run docker compose up…
+     52|     );
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+ ❯ TestProject._initializeGlobalSetup ../../node_modules/.pnpm/vitest@5.1.1_@types+node@22.20.5_vite@8.3.8_@types+node@22.20.5_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_/node_modules/vitest/dist/chunks/index.ER9afepi.js:6709:21
+ ❯ Vitest.initializeGlobalSetup ../../node_modules/.pnpm/vitest@5.1.1_@types+node@22.20.5_vite@8.3.8_@types+node@22.20.5_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_/node_modules/vitest/dist/chunks/cli-api.D6E8EtSi.js:13753:35
+ ❯ ../../node_modules/.pnpm/vitest@5.1.1_@types+node@22.20.5_vite@8.3.8_@types+node@22.20.5_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_/node_modules/vitest/dist/chunks/cli-api.D6E8EtSi.js:13561:6
+ ❯ ../../node_modules/.pnpm/vitest@5.1.1_@types+node@22.20.5_vite@8.3.8_@types+node@22.20.5_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_/node_modules/vitest/dist/chunks/cli-api.D6E8EtSi.js:13589:11
+ ❯ ../../node_modules/.pnpm/vitest@5.1.1_@types+node@22.20.5_vite@8.3.8_@types+node@22.20.5_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_/node_modules/vitest/dist/chunks/cli-api.D6E8EtSi.js:13452:45
+ ❯ startVitest ../../node_modules/.pnpm/vitest@5.1.1_@types+node@22.20.5_vite@8.3.8_@types+node@22.20.5_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_/node_modules/vitest/dist/chunks/cli-api.D6E8EtSi.js:14755:8
+ ❯ start ../../node_modules/.pnpm/vitest@5.1.1_@types+node@22.20.5_vite@8.3.8_@types+node@22.20.5_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_/node_modules/vitest/dist/chunks/cac.BK306qhQ.js:2387:15
+ ❯ CAC.run ../../node_modules/.pnpm/vitest@5.1.1_@types+node@22.20.5_vite@8.3.8_@types+node@22.20.5_esbuild@0.28.2_jiti@2.7.0_tsx@4.23.15_/node_modules/vitest/dist/chunks/cac.BK306qhQ.js:2363:2
+
+
+
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /home/k1shu/Desktop/codes/swiggy-food-for-
+  │ thoughts/apps/api
+

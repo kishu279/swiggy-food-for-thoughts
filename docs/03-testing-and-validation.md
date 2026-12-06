@@ -41,6 +41,7 @@ Rules:
 - `T-CC-04` Redis flushed mid-test → next booking re-seeds from DB and still enforces capacity
 - `T-CC-05` Swiggy failure leaves counter unchanged and creates zero orders, including under 20 parallel failing requests
 - `T-CC-06` Redis unreachable → `503 REDIS_UNAVAILABLE` and zero orders
+- `T-CC-07` forced compensation decrement failure still rethrows original error, logs error, and writes `MetricEvent(counter_compensation_failed)`
 - `T-DS-01` `planBatches()` pure grouping of `CONFIRMED` orders by `(hubId, slotId)`
 - `T-DS-02` `POST /dispatch/slots/:slotId/assign` transitions `CONFIRMED → ASSIGNED`, sets `riderId`, is idempotent, returns `403` for a student
 

@@ -3,3 +3,4 @@
 - Door pickup mode (`pickupMode: "DOOR"` on `POST /orders`)
 - Time-based slot closure (`SLOT_CLOSED` rule)
 - Dineout cafe-as-hub integration
+- Periodic counter reconciliation (counters self-heal only at boot today)
