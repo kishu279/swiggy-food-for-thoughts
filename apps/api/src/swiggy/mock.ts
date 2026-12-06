@@ -78,7 +78,9 @@ export class MockSwiggyAdapter implements SwiggyPort {
     });
   }
 
-  public async setPrepWindow(_orderRef: string, _readyBy: Date): Promise<void> {
+  public async setPrepWindow(orderRef: string, readyBy: Date): Promise<void> {
+    void orderRef;
+    void readyBy;
     await this.maybeDelayAndFail("setPrepWindow");
   }
 
