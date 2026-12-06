@@ -1,0 +1,241 @@
+=== AUDIT 1694f2a ===
+Preparing worktree (detached HEAD 1694f2a)
+HEAD is now at 1694f2a chore(lint): enforce env, clock and rng boundaries
+Scope: all 4 workspace projects
+✓ Lockfile passes supply-chain policies (verified 3h ago)
+Lockfile is up to date, resolution step is skipped
+Downloading prisma@7.10.1: 0.00 B/14.17 MB
+Downloading @rolldown/binding-linux-x64-gnu@1.2.19: 0.00 B/8.83 MB
+Downloading @electric-sql/pglite@0.4.3: 0.00 B/8.29 MB
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /tmp/.pnpm-store/v11
+  Virtual store is at:             node_modules/.pnpm
+Downloading @prisma/client@7.10.1: 0.00 B/26.82 MB
+Downloading @prisma/dev@0.24.17: 0.00 B/9.16 MB
+Downloading @rolldown/binding-linux-x64-gnu@1.2.19: 408.75 kB/8.83 MB
+[WARN] Tarball download average speed 5 KiB/s (size 5 KiB) is below 50 KiB/s: https://registry.npmjs.org/@types/pg/-/pg-8.23.1.tgz (GET)
+Progress: resolved 281, reused 0, downloaded 126, added 96
+[WARN] Tarball download average speed 9 KiB/s (size 11 KiB) is below 50 KiB/s: https://registry.npmjs.org/@humanwhocodes/retry/-/retry-0.4.3.tgz (GET)
+Downloading @prisma/studio-core@0.33.0: 0.00 B/10.12 MB
+Downloading prisma@7.10.1: 924.85 kB/14.17 MB
+[WARN] Tarball download average speed 35 KiB/s (size 36 KiB) is below 50 KiB/s: https://registry.npmjs.org/eslint-scope/-/eslint-scope-9.1.2.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/fast-decode-uri-component/-/fast-decode-uri-component-1.0.1.tgz (GET)
+[WARN] Tarball download average speed 20 KiB/s (size 20 KiB) is below 50 KiB/s: https://registry.npmjs.org/d3-time-format/-/d3-time-format-4.1.0.tgz (GET)
+[WARN] Tarball download average speed 8 KiB/s (size 8 KiB) is below 50 KiB/s: https://registry.npmjs.org/readdirp/-/readdirp-5.1.1.tgz (GET)
+[WARN] Tarball download average speed 49 KiB/s (size 49 KiB) is below 50 KiB/s: https://registry.npmjs.org/ts-api-utils/-/ts-api-utils-2.5.0.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/p-limit/-/p-limit-3.1.0.tgz (GET)
+[WARN] Tarball download average speed 6 KiB/s (size 6 KiB) is below 50 KiB/s: https://registry.npmjs.org/std-env/-/std-env-3.10.0.tgz (GET)
+[WARN] Tarball download average speed 7 KiB/s (size 7 KiB) is below 50 KiB/s: https://registry.npmjs.org/acorn-jsx/-/acorn-jsx-5.3.2.tgz (GET)
+[WARN] Tarball download average speed 6 KiB/s (size 6 KiB) is below 50 KiB/s: https://registry.npmjs.org/type-check/-/type-check-0.4.0.tgz (GET)
+[WARN] Tarball download average speed 5 KiB/s (size 5 KiB) is below 50 KiB/s: https://registry.npmjs.org/json-schema-traverse/-/json-schema-traverse-1.0.0.tgz (GET)
+[WARN] Tarball download average speed 5 KiB/s (size 5 KiB) is below 50 KiB/s: https://registry.npmjs.org/@types/estree/-/estree-1.0.11.tgz (GET)
+[WARN] Tarball download average speed 6 KiB/s (size 6 KiB) is below 50 KiB/s: https://registry.npmjs.org/std-env/-/std-env-4.3.0.tgz (GET)
+[WARN] Tarball download average speed 9 KiB/s (size 10 KiB) is below 50 KiB/s: https://registry.npmjs.org/retry/-/retry-0.12.0.tgz (GET)
+[WARN] Tarball download average speed 5 KiB/s (size 5 KiB) is below 50 KiB/s: https://registry.npmjs.org/@radix-ui/react-slot/-/react-slot-1.2.3.tgz (GET)
+[WARN] Tarball download average speed 28 KiB/s (size 30 KiB) is below 50 KiB/s: https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz (GET)
+[WARN] Tarball download average speed 8 KiB/s (size 9 KiB) is below 50 KiB/s: https://registry.npmjs.org/@types/d3-array/-/d3-array-3.0.3.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/@humanfs/types/-/types-0.15.0.tgz (GET)
+[WARN] Tarball download average speed 34 KiB/s (size 37 KiB) is below 50 KiB/s: https://registry.npmjs.org/d3-array/-/d3-array-3.2.1.tgz (GET)
+[WARN] Tarball download average speed 2 KiB/s (size 2 KiB) is below 50 KiB/s: https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz (GET)
+[WARN] Tarball download average speed 11 KiB/s (size 12 KiB) is below 50 KiB/s: https://registry.npmjs.org/@prisma/config/-/config-7.10.1.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/perfect-debounce/-/perfect-debounce-2.1.0.tgz (GET)
+[WARN] Tarball download average speed 11 KiB/s (size 11 KiB) is below 50 KiB/s: https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz (GET)
+[WARN] Tarball download average speed 4 KiB/s (size 4 KiB) is below 50 KiB/s: https://registry.npmjs.org/defu/-/defu-6.1.7.tgz (GET)
+[WARN] Tarball download average speed 5 KiB/s (size 5 KiB) is below 50 KiB/s: https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 4 KiB) is below 50 KiB/s: https://registry.npmjs.org/@types/d3-format/-/d3-format-3.0.1.tgz (GET)
+[WARN] Tarball download average speed 8 KiB/s (size 9 KiB) is below 50 KiB/s: https://registry.npmjs.org/@visx/grid/-/grid-4.0.1-alpha.0.tgz (GET)
+[WARN] Tarball download average speed 6 KiB/s (size 7 KiB) is below 50 KiB/s: https://registry.npmjs.org/@prisma/debug/-/debug-7.10.1.tgz (GET)
+[WARN] Tarball download average speed 7 KiB/s (size 8 KiB) is below 50 KiB/s: https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz (GET)
+[WARN] Tarball download average speed 5 KiB/s (size 6 KiB) is below 50 KiB/s: https://registry.npmjs.org/zeptomatch/-/zeptomatch-2.1.0.tgz (GET)
+[WARN] Tarball download average speed 13 KiB/s (size 13 KiB) is below 50 KiB/s: https://registry.npmjs.org/debug/-/debug-4.4.3.tgz (GET)
+[WARN] Tarball download average speed 24 KiB/s (size 24 KiB) is below 50 KiB/s: https://registry.npmjs.org/espree/-/espree-11.2.0.tgz (GET)
+[WARN] Tarball download average speed 2 KiB/s (size 2 KiB) is below 50 KiB/s: https://registry.npmjs.org/path-exists/-/path-exists-4.0.0.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/graphmatch/-/graphmatch-1.1.1.tgz (GET)
+[WARN] Tarball download average speed 20 KiB/s (size 21 KiB) is below 50 KiB/s: https://registry.npmjs.org/@eslint/core/-/core-1.2.1.tgz (GET)
+[WARN] Tarball download average speed 4 KiB/s (size 4 KiB) is below 50 KiB/s: https://registry.npmjs.org/is-glob/-/is-glob-4.0.3.tgz (GET)
+[WARN] Tarball download average speed 30 KiB/s (size 32 KiB) is below 50 KiB/s: https://registry.npmjs.org/semver/-/semver-7.8.6.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/estree-walker/-/estree-walker-3.0.3.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 4 KiB) is below 50 KiB/s: https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 4 KiB) is below 50 KiB/s: https://registry.npmjs.org/@types/d3-delaunay/-/d3-delaunay-6.0.1.tgz (GET)
+[WARN] Tarball download average speed 1 KiB/s (size 1 KiB) is below 50 KiB/s: https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz (GET)
+[WARN] Tarball download average speed 7 KiB/s (size 9 KiB) is below 50 KiB/s: https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.12.tgz (GET)
+[WARN] Tarball download average speed 10 KiB/s (size 14 KiB) is below 50 KiB/s: https://registry.npmjs.org/ignore/-/ignore-5.3.2.tgz (GET)
+[WARN] Tarball download average speed 20 KiB/s (size 24 KiB) is below 50 KiB/s: https://registry.npmjs.org/@visx/scale/-/scale-4.0.1-alpha.0.tgz (GET)
+[WARN] Tarball download average speed 10 KiB/s (size 12 KiB) is below 50 KiB/s: https://registry.npmjs.org/c12/-/c12-3.3.4.tgz (GET)
+[WARN] Tarball download average speed 20 KiB/s (size 23 KiB) is below 50 KiB/s: https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz (GET)
+[WARN] Tarball download average speed 8 KiB/s (size 9 KiB) is below 50 KiB/s: https://registry.npmjs.org/esutils/-/esutils-2.0.3.tgz (GET)
+[WARN] Tarball download average speed 27 KiB/s (size 31 KiB) is below 50 KiB/s: https://registry.npmjs.org/expect-type/-/expect-type-1.4.0.tgz (GET)
+[WARN] Tarball download average speed 2 KiB/s (size 2 KiB) is below 50 KiB/s: https://registry.npmjs.org/natural-compare/-/natural-compare-1.4.0.tgz (GET)
+[WARN] Tarball download average speed 35 KiB/s (size 39 KiB) is below 50 KiB/s: https://registry.npmjs.org/robust-predicates/-/robust-predicates-3.0.3.tgz (GET)
+[WARN] Tarball download average speed 8 KiB/s (size 9 KiB) is below 50 KiB/s: https://registry.npmjs.org/@types/chai/-/chai-5.2.3.tgz (GET)
+[WARN] Tarball download average speed 4 KiB/s (size 4 KiB) is below 50 KiB/s: https://registry.npmjs.org/which/-/which-2.0.2.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/@typescript-eslint/tsconfig-utils/-/tsconfig-utils-8.73.0.tgz (GET)
+[WARN] Tarball download average speed 37 KiB/s (size 39 KiB) is below 50 KiB/s: https://registry.npmjs.org/confbox/-/confbox-0.2.4.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/@radix-ui/primitive/-/primitive-1.1.3.tgz (GET)
+[WARN] Tarball download average speed 3 KiB/s (size 3 KiB) is below 50 KiB/s: https://registry.npmjs.org/deep-is/-/deep-is-0.1.4.tgz (GET)
+Downloading @rolldown/binding-linux-x64-gnu@1.2.19: 1.71 MB/8.83 MB
+Downloading @prisma/client@7.10.1: 1.85 MB/26.82 MB
+Progress: resolved 281, reused 0, downloaded 270, added 256
+Downloading @rolldown/binding-linux-x64-gnu@1.2.19: 2.49 MB/8.83 MB
+Downloading @prisma/client@7.10.1: 2.75 MB/26.82 MB
+Progress: resolved 281, reused 0, downloaded 271, added 256
+Downloading @prisma/client@7.10.1: 3.55 MB/26.82 MB
+Downloading @prisma/studio-core@0.33.0: 3.16 MB/10.12 MB
+Downloading @electric-sql/pglite@0.4.3: 4.42 MB/8.29 MB
+Downloading @prisma/dev@0.24.17: 4.65 MB/9.16 MB
+Downloading @prisma/dev@0.24.17: 5.29 MB/9.16 MB
+Downloading @prisma/dev@0.24.17: 5.78 MB/9.16 MB
+Downloading @rolldown/binding-linux-x64-gnu@1.2.19: 6.67 MB/8.83 MB
+Downloading @rolldown/binding-linux-x64-gnu@1.2.19: 7.34 MB/8.83 MB
+Downloading @rolldown/binding-linux-x64-gnu@1.2.19: 8.27 MB/8.83 MB
+Downloading @prisma/studio-core@0.33.0: 8.92 MB/10.12 MB
+Downloading @prisma/client@7.10.1: 12.45 MB/26.82 MB
+Downloading @prisma/client@7.10.1: 16.27 MB/26.82 MB
+Downloading @prisma/client@7.10.1: 19.80 MB/26.82 MB
+Downloading @prisma/client@7.10.1: 23.88 MB/26.82 MB
+Packages: +281
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 281, reused 0, downloaded 281, added 281, done
+
+devDependencies:
++ @types/node 22.20.5
++ eslint 10.15.0
++ prettier 3.10.1
++ tsx 4.23.15
++ typescript 6.0.3
++ typescript-eslint 8.73.0
++ vite 8.3.8
++ vitest 5.1.1
+
+Done in 32.3s using pnpm v12.3.4
+$ pnpm check:pins && pnpm db:generate && pnpm typecheck && pnpm lint && pnpm test
+$ node scripts/check-pins.mjs
+check-pins: checked 4 package(s), 1 workflow(s), 1 compose file(s), 0 violation(s).
+$ pnpm --filter @campus-drop/api exec prisma generate
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+
+✔ Generated Prisma Client (v7.10.1) to ./../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@22.20.5_@types+react@19.3.3_react-dom@1_011f5841682060727be29f1a01f51efe/node_modules/@prisma/client in 116ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+$ pnpm -r typecheck
+apps/web typecheck$ tsc --noEmit
+apps/api typecheck$ tsc --noEmit
+packages/shared typecheck$ tsc --noEmit
+apps/web typecheck: Done
+packages/shared typecheck: Done
+apps/api typecheck: Done
+$ eslint . && prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ vitest run scripts/check-pins.test.mjs && pnpm -r test
+
+ RUN  v5.1.1 /tmp/audit-1694f2a
+
+ ✓ scripts/check-pins.test.mjs (4 tests) 8ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  16:23:07
+   Duration  142ms (transform 49%, import 25%, tests 17%, worker 9%)
+
+Scope: 3 of 4 workspace projects
+apps/web test$ vitest run
+apps/api test$ vitest run
+packages/shared test$ vitest run
+apps/api test: 
+apps/api test:  RUN  v5.1.1 /tmp/audit-1694f2a/apps/api
+apps/api test: 
+apps/web test: 
+apps/web test:  RUN  v5.1.1 /tmp/audit-1694f2a/apps/web
+apps/web test: 
+packages/shared test: 
+packages/shared test:  RUN  v5.1.1 /tmp/audit-1694f2a/packages/shared
+packages/shared test: 
+apps/api test:  ✓ test/smoke.test.ts (1 test) 3ms
+apps/api test: 
+apps/api test:  Test Files  1 passed (1)
+apps/api test:       Tests  1 passed (1)
+apps/api test:    Start at  16:23:07
+apps/api test:    Duration  143ms (transform 58%, import 25%, worker 9%, tests 7%)
+apps/api test: 
+apps/web test:  ✓ test/smoke.test.ts (1 test) 3ms
+apps/web test: 
+apps/web test:  Test Files  1 passed (1)
+apps/web test:       Tests  1 passed (1)
+apps/web test:    Start at  16:23:07
+apps/web test:    Duration  161ms (transform 57%, import 26%, worker 9%, tests 7%, environment 1%)
+apps/web test: 
+apps/api test: Done
+apps/web test: Done
+packages/shared test:  ✓ test/smoke.test.ts (1 test) 3ms
+packages/shared test: stdout | test/state-machine.test.ts > Order state machine > U-SM-02 every illegal (from, event) pair throws ILLEGAL_TRANSITION
+packages/shared test: U-SM-02 checked 72 (state, event) pairs: 12 legal, 60 illegal
+packages/shared test: 
+packages/shared test:  ✓ test/state-machine.test.ts (3 tests) 9ms
+packages/shared test: 
+packages/shared test:  Test Files  2 passed (2)
+packages/shared test:       Tests  4 passed (4)
+packages/shared test:    Start at  16:23:07
+packages/shared test:    Duration  248ms (import 51%, transform 42%, tests 5%, worker 3%)
+packages/shared test: 
+packages/shared test: Done
+=== AUDIT 137057f ===
+Preparing worktree (detached HEAD 137057f)
+HEAD is now at 137057f feat(swiggy): port interface and mock adapter
+Scope: all 4 workspace projects
+✓ Lockfile passes supply-chain policies (verified 56m ago)
+Lockfile is up to date, resolution step is skipped
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /tmp/.pnpm-store/v11
+  Virtual store is at:             node_modules/.pnpm
+Packages: +391
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 391, reused 281, downloaded 110, added 391, done
+
+devDependencies:
++ @types/node 22.20.5
++ eslint 10.15.0
++ prettier 3.10.1
++ tsx 4.23.15
++ typescript 6.0.3
++ typescript-eslint 8.73.0
++ vite 8.3.8
++ vitest 5.1.1
+
+Done in 890ms using pnpm v12.3.4
+$ pnpm check:pins && pnpm db:generate && pnpm typecheck && pnpm lint && pnpm test
+$ node scripts/check-pins.mjs
+check-pins: checked 4 package(s), 1 workflow(s), 1 compose file(s), 0 violation(s).
+$ pnpm --filter @campus-drop/api exec prisma generate
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+
+✔ Generated Prisma Client (v7.10.1) to ./../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@22.20.5_@types+react@19.3.3_react-dom@1_011f5841682060727be29f1a01f51efe/node_modules/@prisma/client in 132ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+$ pnpm -r typecheck
+apps/web typecheck$ tsc --noEmit
+packages/shared typecheck$ tsc --noEmit
+apps/web typecheck: Done
+packages/shared typecheck: Done
+apps/api typecheck$ tsc --noEmit
+apps/api typecheck: Done
+$ eslint . && prettier --check .
+
+/tmp/audit-137057f/apps/api/src/swiggy/mock.ts
+  81:30  error  '_orderRef' is defined but never used  @typescript-eslint/no-unused-vars
+  81:49  error  '_readyBy' is defined but never used   @typescript-eslint/no-unused-vars
+
+✖ 2 problems (2 errors, 0 warnings)
+
+[ELIFECYCLE] Command failed with exit code 1.
+[ELIFECYCLE] Command failed with exit code 1.
+EXIT_NONZERO=1
