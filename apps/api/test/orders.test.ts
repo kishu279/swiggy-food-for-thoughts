@@ -53,6 +53,10 @@ describe("Orders API & Enum Contracts", () => {
   });
 
   beforeEach(async () => {
+    const dbName = new URL(TEST_DB_URL).pathname.replace(/^\//, "");
+    if (!dbName.endsWith("_test")) {
+      throw new Error(`Refusing to truncate non-test database "${dbName}"`);
+    }
     swiggy.reset();
     await prisma.$executeRawUnsafe(
       'TRUNCATE TABLE "MetricEvent", "Feedback", "Redirect", "RiskEvent", "PickupToken", "GroupMember", "Order", "Group", "Slot", "Hub", "Campus" CASCADE',

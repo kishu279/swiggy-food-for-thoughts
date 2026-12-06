@@ -17,6 +17,12 @@ export default async function setup(): Promise<void> {
 
   const parsed = new URL(testDbUrl);
   const dbName = parsed.pathname.replace(/^\//, "");
+  if (!dbName.endsWith("_test")) {
+    throw new Error(
+      `Refusing to migrate or truncate non-test database "${dbName}" (must end with "_test")`,
+    );
+  }
+
   const adminUrl = new URL(testDbUrl);
   adminUrl.pathname = "/postgres";
 
