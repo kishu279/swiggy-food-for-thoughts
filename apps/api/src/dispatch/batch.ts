@@ -5,8 +5,19 @@ import {
   type OrderStatus,
 } from "@campus-drop/shared";
 import type { PrismaClient } from "@prisma/client";
+import type { Logger } from "pino";
 import type { Clock } from "../clock.js";
-import { applyTransition } from "../domain/transitions.js";
+import {
+  noopEventBus,
+  safePublishGroupUpdated,
+  safePublishOrderStatus,
+  type EventBus,
+  type GroupUpdatedEvent,
+} from "../domain/events.js";
+import {
+  applyTransition,
+  type TransitionOutcome,
+} from "../domain/transitions.js";
 
 export interface BatchPlanItem {
   id: string;
@@ -43,7 +54,12 @@ export function planBatches(orders: readonly BatchPlanItem[]): PlannedBatch[] {
 }
 
 export async function assignSlotBatch(
-  deps: { prisma: PrismaClient; clock: Clock },
+  deps: {
+    prisma: PrismaClient;
+    clock: Clock;
+    logger?: Logger;
+    eventBus?: EventBus;
+  },
   slotId: string,
   riderId: string,
 ): Promise<AssignSlotResult> {
@@ -63,17 +79,56 @@ export async function assignSlotBatch(
   }
 
   const now = deps.clock.now();
-  await deps.prisma.$transaction(async (tx) => {
-    for (const order of confirmedOrders) {
-      await applyTransition(
-        tx,
-        { id: order.id, status: order.status },
-        "assign",
-        { now },
-        { riderId },
-      );
+  const outcomes: TransitionOutcome[] = await deps.prisma.$transaction(
+    async (tx) => {
+      const list: TransitionOutcome[] = [];
+      for (const order of confirmedOrders) {
+        const outcome = await applyTransition(
+          tx,
+          { id: order.id, status: order.status },
+          "assign",
+          { now },
+          { riderId },
+        );
+        list.push(outcome);
+      }
+      return list;
+    },
+  );
+
+  const bus = deps.eventBus ?? noopEventBus;
+  const groupLatest = new Map<string, GroupUpdatedEvent>();
+
+  for (const outcome of outcomes) {
+    if (deps.logger) {
+      await safePublishOrderStatus(bus, deps.logger, {
+        orderId: outcome.orderId,
+        hubId: outcome.hubId,
+        groupId: outcome.groupId,
+        status: outcome.status,
+        at: outcome.at,
+      });
+    } else {
+      await bus.publishOrderStatus({
+        orderId: outcome.orderId,
+        hubId: outcome.hubId,
+        groupId: outcome.groupId,
+        status: outcome.status,
+        at: outcome.at,
+      });
     }
-  });
+    if (outcome.groupUpdate) {
+      groupLatest.set(outcome.groupUpdate.groupId, outcome.groupUpdate);
+    }
+  }
+
+  for (const groupUpdate of groupLatest.values()) {
+    if (deps.logger) {
+      await safePublishGroupUpdated(bus, deps.logger, groupUpdate);
+    } else {
+      await bus.publishGroupUpdated(groupUpdate);
+    }
+  }
 
   return AssignSlotResultSchema.parse({
     slotId,

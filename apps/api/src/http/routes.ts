@@ -4,6 +4,7 @@ import {
   DomainError,
   GetSlotsQuerySchema,
   HubDtoSchema,
+  JoinGroupInputSchema,
 } from "@campus-drop/shared";
 import type { PrismaClient } from "@prisma/client";
 import { Router, type NextFunction, type Response } from "express";
@@ -11,10 +12,13 @@ import type { Logger } from "pino";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import { assignSlotBatch } from "../dispatch/batch.js";
+import type { EventBus } from "../domain/events.js";
+import { getGroupForSession, joinGroup } from "../domain/groups.js";
 import {
-  createOrder,
   cancelOrder,
+  createOrder,
   getOrderForSession,
+  listOrdersForStudent,
 } from "../domain/orders.js";
 import { listSlotsForHub } from "../domain/slots.js";
 import type { CampusRedis } from "../redis/client.js";
@@ -32,6 +36,7 @@ export interface RouterDeps {
   swiggy: SwiggyPort;
   clock: Clock;
   logger: Logger;
+  eventBus?: EventBus;
 }
 
 export function createApiRouter(deps: RouterDeps): Router {
@@ -72,6 +77,23 @@ export function createApiRouter(deps: RouterDeps): Router {
     },
   );
 
+  router.get(
+    "/orders",
+    requireRole(deps.config, "student"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const studentId = req.session?.studentId;
+        if (!studentId) {
+          throw new DomainError("UNAUTHENTICATED", "Student session required");
+        }
+        const orders = await listOrdersForStudent(deps.prisma, studentId);
+        res.status(200).json(orders);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
   router.post(
     "/orders",
     requireRole(deps.config, "student"),
@@ -90,6 +112,7 @@ export function createApiRouter(deps: RouterDeps): Router {
             clock: deps.clock,
             config: deps.config,
             logger: deps.logger,
+            ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
           },
           input,
           studentId,
@@ -119,6 +142,7 @@ export function createApiRouter(deps: RouterDeps): Router {
             clock: deps.clock,
             config: deps.config,
             logger: deps.logger,
+            ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
           },
           orderId,
           studentId,
@@ -149,6 +173,48 @@ export function createApiRouter(deps: RouterDeps): Router {
   );
 
   router.post(
+    "/groups/:id/join",
+    requireRole(deps.config, "student"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const studentId = req.session?.studentId;
+        if (!studentId) {
+          throw new DomainError("UNAUTHENTICATED", "Student session required");
+        }
+        const input = JoinGroupInputSchema.parse(req.body);
+        const groupId = String(req.params.id ?? "");
+        const group = await joinGroup(
+          deps.prisma,
+          groupId,
+          input.orderId,
+          studentId,
+        );
+        res.status(200).json(group);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/groups/:id",
+    requireRole(deps.config, "student", "rider", "hub"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const session = req.session;
+        if (!session) {
+          throw new DomainError("UNAUTHENTICATED", "Session required");
+        }
+        const groupId = String(req.params.id ?? "");
+        const group = await getGroupForSession(deps.prisma, groupId, session);
+        res.status(200).json(group);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
     "/dispatch/slots/:slotId/assign",
     requireRole(deps.config, "hub"),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
@@ -156,7 +222,12 @@ export function createApiRouter(deps: RouterDeps): Router {
         const input = AssignSlotInputSchema.parse(req.body);
         const slotId = String(req.params.slotId ?? "");
         const result = await assignSlotBatch(
-          { prisma: deps.prisma, clock: deps.clock },
+          {
+            prisma: deps.prisma,
+            clock: deps.clock,
+            logger: deps.logger,
+            ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+          },
           slotId,
           input.riderId,
         );

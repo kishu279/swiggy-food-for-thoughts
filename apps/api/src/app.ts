@@ -6,6 +6,7 @@ import helmet from "helmet";
 import type { Logger } from "pino";
 import type { Clock } from "./clock.js";
 import type { AppConfig } from "./config.js";
+import type { EventBus } from "./domain/events.js";
 import { createErrorHandler, notFoundHandler } from "./http/error-mapper.js";
 import { createApiRouter } from "./http/routes.js";
 import type { CampusRedis } from "./redis/client.js";
@@ -18,6 +19,7 @@ export interface AppDeps {
   swiggy: SwiggyPort;
   clock: Clock;
   logger: Logger;
+  eventBus?: EventBus;
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -46,6 +48,7 @@ export function createApp(deps: AppDeps): Express {
       swiggy: deps.swiggy,
       clock: deps.clock,
       logger: deps.logger,
+      ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
     }),
   );
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GroupStatusSchema } from "./schemas/groups.js";
 import { ORDER_STATUSES } from "./state-machine.js";
 
 export const OrderStatusPayloadSchema = z.object({
@@ -10,7 +11,7 @@ export const OrderStatusPayloadSchema = z.object({
 export const GroupUpdatedPayloadSchema = z.object({
   groupId: z.string().min(1),
   memberCount: z.number().int().nonnegative(),
-  status: z.enum(["OPEN", "ASSIGNED", "AT_HUB", "COMPLETED"]),
+  status: GroupStatusSchema,
   etaMinutes: z.number().int().nonnegative().optional(),
 });
 

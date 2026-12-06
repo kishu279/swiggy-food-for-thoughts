@@ -17,7 +17,13 @@ import {
   type CampusRedis,
 } from "../redis/client.js";
 import type { SwiggyPort } from "../swiggy/port.js";
-import { applyTransition } from "./transitions.js";
+import {
+  noopEventBus,
+  safePublishGroupUpdated,
+  safePublishOrderStatus,
+  type EventBus,
+} from "./events.js";
+import { applyTransition, syncGroupStatusInTx } from "./transitions.js";
 
 export interface OrderServiceDeps {
   prisma: PrismaClient;
@@ -26,14 +32,10 @@ export interface OrderServiceDeps {
   clock: Clock;
   config: AppConfig;
   logger: Logger;
-  emitOrderStatus?: (payload: {
-    orderId: string;
-    status: OrderStatus;
-    at: Date;
-  }) => void;
+  eventBus?: EventBus;
 }
 
-function toOrderDto(row: {
+export function toOrderDto(row: {
   id: string;
   studentId: string;
   hubId: string;
@@ -114,40 +116,78 @@ export async function createOrder(
       slot.endsAt.getTime() + deps.config.HOLD_MINUTES * 60_000,
     );
 
-    const created = await deps.prisma.$transaction(async (tx) => {
-      const order = await tx.order.create({
-        data: {
-          id: orderId,
-          studentId,
-          hubId: hub.id,
-          slotId: slot.id,
-          pickupMode: "HUB",
-          status: confirmedStatus,
-          swiggyOrderRef: swiggyResult.swiggyOrderRef,
-          holdUntil,
-          createdAt: now,
-        },
-      });
+    const { order, groupUpdate } = await deps.prisma.$transaction(
+      async (tx) => {
+        const candidateGroupId = `grp-${randomUUID()}`;
+        await tx.$executeRaw`
+          INSERT INTO "Group" ("id", "hubId", "slotId", "status")
+          VALUES (${candidateGroupId}, ${hub.id}, ${slot.id}, 'FORMING'::"GroupStatus")
+          ON CONFLICT ("hubId", "slotId") DO NOTHING
+        `;
+        const group = await tx.group.findUniqueOrThrow({
+          where: { hubId_slotId: { hubId: hub.id, slotId: slot.id } },
+        });
 
-      await tx.metricEvent.create({
-        data: {
-          id: `me-${orderId}-confirm-${now.getTime()}`,
-          type: "order_created",
-          orderId,
-          at: now,
-        },
-      });
+        const createdOrder = await tx.order.create({
+          data: {
+            id: orderId,
+            studentId,
+            hubId: hub.id,
+            slotId: slot.id,
+            groupId: group.id,
+            pickupMode: "HUB",
+            status: confirmedStatus,
+            swiggyOrderRef: swiggyResult.swiggyOrderRef,
+            holdUntil,
+            createdAt: now,
+          },
+        });
 
-      return order;
-    });
+        await tx.groupMember.create({
+          data: {
+            groupId: group.id,
+            orderId,
+            optedIn: false,
+          },
+        });
 
-    deps.emitOrderStatus?.({
-      orderId: created.id,
-      status: created.status,
+        await tx.metricEvent.create({
+          data: {
+            id: `me-${orderId}-confirm-${now.getTime()}`,
+            type: "order_created",
+            orderId,
+            at: now,
+          },
+        });
+
+        const snapshot =
+          group.status === "FORMING"
+            ? {
+                groupId: group.id,
+                status: "FORMING" as const,
+                memberCount: await tx.order.count({
+                  where: {
+                    groupId: group.id,
+                    status: { not: "CANCELLED" },
+                  },
+                }),
+              }
+            : await syncGroupStatusInTx(tx, group.id);
+        return { order: createdOrder, groupUpdate: snapshot };
+      },
+    );
+
+    const bus = deps.eventBus ?? noopEventBus;
+    await safePublishOrderStatus(bus, deps.logger, {
+      orderId: order.id,
+      hubId: order.hubId,
+      groupId: order.groupId,
+      status: order.status,
       at: now,
     });
+    await safePublishGroupUpdated(bus, deps.logger, groupUpdate);
 
-    return toOrderDto(created);
+    return toOrderDto(order);
   } catch (err) {
     try {
       await decrSlotCounter(deps.redis, slot.id);
@@ -184,17 +224,12 @@ export async function cancelOrder(
   }
 
   const now = deps.clock.now();
-  const updated = await deps.prisma.$transaction(async (tx) => {
-    const nextStatus = await applyTransition(
+  const { updated, outcome } = await deps.prisma.$transaction(async (tx) => {
+    const transOutcome = await applyTransition(
       tx,
       { id: existing.id, status: existing.status },
       "cancel",
-      {
-        now,
-        ...(deps.emitOrderStatus
-          ? { emitOrderStatus: deps.emitOrderStatus }
-          : {}),
-      },
+      { now },
     );
 
     await tx.metricEvent.create({
@@ -206,13 +241,38 @@ export async function cancelOrder(
       },
     });
 
-    return tx.order
-      .findUniqueOrThrow({ where: { id: existing.id } })
-      .then((row) => ({ ...row, status: nextStatus }));
+    const row = await tx.order.findUniqueOrThrow({
+      where: { id: existing.id },
+    });
+    return { updated: row, outcome: transOutcome };
   });
 
   await decrSlotCounter(deps.redis, existing.slotId);
+
+  const bus = deps.eventBus ?? noopEventBus;
+  await safePublishOrderStatus(bus, deps.logger, {
+    orderId: outcome.orderId,
+    hubId: outcome.hubId,
+    groupId: outcome.groupId,
+    status: outcome.status,
+    at: outcome.at,
+  });
+  if (outcome.groupUpdate) {
+    await safePublishGroupUpdated(bus, deps.logger, outcome.groupUpdate);
+  }
+
   return toOrderDto(updated);
+}
+
+export async function listOrdersForStudent(
+  prisma: PrismaClient,
+  studentId: string,
+): Promise<OrderDto[]> {
+  const rows = await prisma.order.findMany({
+    where: { studentId },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map(toOrderDto);
 }
 
 export async function getOrderForSession(
