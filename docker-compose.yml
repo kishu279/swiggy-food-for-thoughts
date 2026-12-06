@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       # local dev-only defaults (overridden by .env)
       POSTGRES_USER: ${POSTGRES_USER:-campus}
@@ -23,7 +23,7 @@ services:
   redis:
     image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
