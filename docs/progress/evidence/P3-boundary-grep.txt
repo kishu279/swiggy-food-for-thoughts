@@ -1,0 +1,22 @@
+=== process.env / console.log in apps/api/src ===
+apps/api/src/config.ts:46:export const config: AppConfig = parseConfig(process.env);
+=== status writes in apps/api/src ===
+apps/api/src/http/error-mapper.ts:32:  status: number;
+apps/api/src/http/error-mapper.ts:38:      status: STATUS_BY_CODE[err.code],
+apps/api/src/http/error-mapper.ts:48:      status: 400,
+apps/api/src/http/error-mapper.ts:54:    status: 500,
+apps/api/src/domain/transitions.ts:15:    status: OrderStatus;
+apps/api/src/domain/transitions.ts:38:      status: nextStatus,
+apps/api/src/domain/transitions.ts:68:    status: nextStatus,
+apps/api/src/domain/orders.ts:29:    status: OrderStatus;
+apps/api/src/domain/orders.ts:41:  status: OrderStatus;
+apps/api/src/domain/orders.ts:55:    status: row.status,
+apps/api/src/domain/orders.ts:107:      { id: orderId, status: "CREATED" },
+apps/api/src/domain/orders.ts:123:          status: confirmedStatus,
+apps/api/src/domain/orders.ts:144:      status: created.status,
+apps/api/src/domain/orders.ts:171:      { id: existing.id, status: existing.status },
+apps/api/src/domain/orders.ts:192:      .then((row) => ({ ...row, status: nextStatus }));
+apps/api/src/dispatch/batch.ts:15:  status: OrderStatus;
+apps/api/src/dispatch/batch.ts:58:    select: { id: true, status: true },
+apps/api/src/dispatch/batch.ts:70:        { id: order.id, status: order.status },
+apps/api/src/redis/client.ts:63:        status: { in: [...CAPACITY_STATUSES] },

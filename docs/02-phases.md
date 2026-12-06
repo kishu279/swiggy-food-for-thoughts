@@ -19,7 +19,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 | P0 | Foundation and guards | ☑ | ☑ |
 | P1 | Domain model and contracts | ☑ | ☑ |
 | P2 | Orders and pickup points (F1) | ☑ | ☑ |
-| P3 | Delivery window (F3) | ☐ | ☐ |
+| P3 | Delivery window (F3) | ☑ | ☑ |
 | P4 | Groups and live tracking (F2) | ☐ | ☐ |
 | P5 | Rider, hub, QR pickup | ☐ | ☐ |
 | P6 | Failure prevention and redirect (F4) | ☐ | ☐ |
