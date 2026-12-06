@@ -394,4 +394,38 @@ describe("Slots, Concurrency & Dispatch", () => {
       .expect(200);
     expect(second.body).toEqual({ slotId: "hub-gate-s1", assignedCount: 0 });
   });
+
+  it("compensation uses floor-at-zero decrement (never goes below 0 on Swiggy failure after key reset)", async () => {
+    const resetAndFailSwiggy = {
+      getRestaurant: (id: string) => swiggy.getRestaurant(id),
+      setPrepWindow: (ref: string, readyBy: Date) =>
+        swiggy.setPrepWindow(ref, readyBy),
+      requestBatchPickup: (
+        input: Parameters<typeof swiggy.requestBatchPickup>[0],
+      ) => swiggy.requestBatchPickup(input),
+      grantReward: (input: Parameters<typeof swiggy.grantReward>[0]) =>
+        swiggy.grantReward(input),
+      placeOrder: async () => {
+        await redis.set(slotBookedKey("hub-gate-s1"), "0");
+        const { DomainError } = await import("@campus-drop/shared");
+        throw new DomainError("SWIGGY_UNAVAILABLE", "Injected failure");
+      },
+    };
+    const testApp = createApp({
+      config,
+      prisma,
+      redis,
+      swiggy: resetAndFailSwiggy,
+      clock,
+      logger,
+    });
+
+    await request(testApp)
+      .post("/orders")
+      .set("Cookie", studentCookie("stu-comp-floor"))
+      .send({ hubId: "hub-gate", slotId: "hub-gate-s1", pickupMode: "HUB" })
+      .expect(502);
+
+    expect(await redis.get(slotBookedKey("hub-gate-s1"))).toBe("0");
+  });
 });
