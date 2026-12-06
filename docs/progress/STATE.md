@@ -1,7 +1,7 @@
 # Campus Drop — Progress State
 
-- **Current phase:** P0 complete (merged to `develop`); ready for P1 on `"go P1"`.
+- **Current phase:** P1 complete (merged to `develop`); ready for P2 on `"go P2"`.
 - **Branch:** `develop`
-- **Last commit:** P0 merge to `develop`
-- **Next task:** Wait for `"go P1"`, then cut `phase/p1-domain-contracts` from `develop` and implement `docker-compose.yml`, Prisma schema/seed, and `packages/shared` state machine + zod contracts.
-- **Open decisions / blockers:** None (`D-001` logged in `docs/decisions.md`).
+- **Last commit:** P1 merge to `develop`
+- **Next task:** Wait for `"go P2"`, then cut `phase/p2-orders-hubs` from `develop` and implement `config.ts` (full env), `clock.ts`, `logger.ts`, error mapper, `SwiggyPort` + `MockSwiggyAdapter`, and `POST /auth/demo`, `GET /hubs`, `POST /orders`, `GET /orders/:id`.
+- **Open decisions / blockers:** None (`D-001`..`D-005` logged in `docs/decisions.md`).

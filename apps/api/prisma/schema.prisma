@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PickupMode {
+  HUB
+  DOOR
+}
+
+enum OrderStatus {
+  CREATED
+  CONFIRMED
+  ASSIGNED
+  AT_HUB
+  READY
+  PICKED_UP
+  REDIRECTED
+  FAILED_PICKUP
+  CANCELLED
+}
+
+enum GroupStatus {
+  OPEN
+  ASSIGNED
+  AT_HUB
+  COMPLETED
+}
+
+model Campus {
+  id   String @id
+  name String
+  hubs Hub[]
+}
+
+model Hub {
+  id              String  @id
+  campusId        String
+  name            String
+  lat             Float
+  lng             Float
+  capacityPerSlot Int
+  campus          Campus  @relation(fields: [campusId], references: [id])
+  slots           Slot[]
+  orders          Order[]
+  groups          Group[]
+}
+
+model Slot {
+  id       String   @id
+  hubId    String
+  startsAt DateTime
+  endsAt   DateTime
+  capacity Int
+  hub      Hub      @relation(fields: [hubId], references: [id])
+  orders   Order[]
+  groups   Group[]
+}
+
+model Order {
+  id             String       @id
+  studentId      String
+  hubId          String
+  slotId         String
+  groupId        String?
+  pickupMode     PickupMode   @default(HUB)
+  status         OrderStatus  @default(CREATED)
+  swiggyOrderRef String
+  holdUntil      DateTime
+  createdAt      DateTime     @default(now())
+  readyAt        DateTime?
+  pickedUpAt     DateTime?
+  hub            Hub          @relation(fields: [hubId], references: [id])
+  slot           Slot         @relation(fields: [slotId], references: [id])
+  group          Group?       @relation(fields: [groupId], references: [id])
+  groupMember    GroupMember?
+  pickupToken    PickupToken?
+  riskEvents     RiskEvent[]
+  redirects      Redirect[]
+  feedback       Feedback?
+  metricEvents   MetricEvent[]
+
+  @@index([slotId])
+  @@index([groupId])
+  @@index([status, slotId])
+}
+
+model Group {
+  id      String        @id
+  hubId   String
+  slotId  String
+  status  GroupStatus   @default(OPEN)
+  hub     Hub           @relation(fields: [hubId], references: [id])
+  slot    Slot          @relation(fields: [slotId], references: [id])
+  orders  Order[]
+  members GroupMember[]
+
+  @@unique([hubId, slotId])
+}
+
+model GroupMember {
+  groupId String
+  orderId String @unique
+  group   Group  @relation(fields: [groupId], references: [id])
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  @@id([groupId, orderId])
+}
+
+model PickupToken {
+  id        String    @id
+  orderId   String    @unique
+  nonce     String
+  expiresAt DateTime
+  usedAt    DateTime?
+  order     Order     @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+}
+
+model RiskEvent {
+  id      String   @id
+  orderId String
+  score   Float
+  factors Json
+  action  String
+  at      DateTime @default(now())
+  order   Order    @relation(fields: [orderId], references: [id])
+}
+
+model Redirect {
+  id         String   @id
+  orderId    String
+  fromHubId  String
+  fromSlotId String
+  toHubId    String
+  toSlotId   String
+  action     String
+  at         DateTime @default(now())
+  order      Order    @relation(fields: [orderId], references: [id])
+}
+
+model Feedback {
+  id      String  @id
+  orderId String  @unique
+  rating  Int
+  tag     String?
+  note    String?
+  order   Order   @relation(fields: [orderId], references: [id])
+}
+
+model MetricEvent {
+  id       String   @id
+  type     String
+  orderId  String?
+  valueNum Float?
+  at       DateTime @default(now())
+  order    Order?   @relation(fields: [orderId], references: [id])
+
+  @@index([type, at])
+}

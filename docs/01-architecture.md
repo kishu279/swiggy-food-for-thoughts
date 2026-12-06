@@ -27,7 +27,8 @@ campus-drop/
     qr/                            # token.ts
     swiggy/                        # port.ts, mock.ts, mcp.ts
     realtime/                      # socket server, rooms
-    db/                            # prisma client, repositories
+    db/                            # prisma client (client.ts), repositories
+  apps/api/prisma.config.ts        # Prisma 7 CLI config
   apps/api/prisma/schema.prisma  seed.ts
   apps/web/src/
     routes/                        # student, rider, hub

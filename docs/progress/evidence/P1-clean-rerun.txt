@@ -1,0 +1,96 @@
+Scope: all 4 workspace projects
+✓ Lockfile passes supply-chain policies (verified 4m ago)
+Lockfile is up to date, resolution step is skipped
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /home/k1shu/.local/share/pnpm/store/v11
+  Virtual store is at:             node_modules/.pnpm
+Packages: +281
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 281, reused 281, downloaded 0, added 281, done
+
+devDependencies:
++ @types/node 22.20.5
++ eslint 10.15.0
++ prettier 3.10.1
++ tsx 4.23.15
++ typescript 6.0.3
++ typescript-eslint 8.73.0
++ vite 8.3.8
++ vitest 5.1.1
+
+Done in 368ms using pnpm v12.3.4
+$ pnpm check:pins && pnpm db:generate && pnpm typecheck && pnpm lint && pnpm test
+$ node scripts/check-pins.mjs
+check-pins: checked 4 package(s), 1 workflow(s), 1 compose file(s), 0 violation(s).
+$ pnpm --filter @campus-drop/api exec prisma generate
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+
+✔ Generated Prisma Client (v7.10.1) to ./../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@22.20.5_@types+react@19.3.3_react-dom@1_011f5841682060727be29f1a01f51efe/node_modules/@prisma/client in 396ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+$ pnpm -r typecheck
+apps/api typecheck$ tsc --noEmit
+packages/shared typecheck$ tsc --noEmit
+apps/web typecheck$ tsc --noEmit
+apps/web typecheck: Done
+packages/shared typecheck: Done
+apps/api typecheck: Done
+$ eslint . && prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ vitest run scripts/check-pins.test.mjs && pnpm -r test
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts
+
+ ✓ scripts/check-pins.test.mjs (4 tests) 28ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  12:52:38
+   Duration  505ms (transform 51%, import 24%, tests 17%, worker 7%)
+
+Scope: 3 of 4 workspace projects
+apps/api test$ vitest run
+apps/web test$ vitest run
+packages/shared test$ vitest run
+packages/shared test: 
+packages/shared test:  RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/packages/shared
+packages/shared test: 
+apps/web test: 
+apps/web test:  RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/web
+apps/web test: 
+apps/api test: 
+apps/api test:  RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/api
+apps/api test: 
+apps/web test:  ✓ test/smoke.test.ts (1 test) 11ms
+apps/api test:  ✓ test/smoke.test.ts (1 test) 11ms
+apps/web test: 
+apps/web test:  Test Files  1 passed (1)
+apps/web test:       Tests  1 passed (1)
+apps/web test:    Start at  12:52:39
+apps/web test:    Duration  507ms (transform 56%, import 25%, worker 11%, tests 7%)
+apps/web test: 
+apps/api test: 
+apps/api test:  Test Files  1 passed (1)
+apps/api test:       Tests  1 passed (1)
+apps/api test:    Start at  12:52:39
+apps/api test:    Duration  518ms (transform 58%, import 25%, worker 8%, tests 8%, environment 1%)
+apps/api test: 
+apps/web test: Done
+apps/api test: Done
+packages/shared test:  ✓ test/smoke.test.ts (1 test) 11ms
+packages/shared test: stdout | test/state-machine.test.ts > Order state machine > U-SM-02 every illegal (from, event) pair throws ILLEGAL_TRANSITION
+packages/shared test: U-SM-02 checked 72 (state, event) pairs: 12 legal, 60 illegal
+packages/shared test: 
+packages/shared test:  ✓ test/state-machine.test.ts (3 tests) 36ms
+packages/shared test: 
+packages/shared test:  Test Files  2 passed (2)
+packages/shared test:       Tests  4 passed (4)
+packages/shared test:    Start at  12:52:39
+packages/shared test:    Duration  916ms (transform 48%, import 46%, tests 4%, worker 2%)
+packages/shared test: 
+packages/shared test: Done

@@ -17,7 +17,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 | Phase | Name | Status | Gate output pasted |
 |---|---|---|---|
 | P0 | Foundation and guards | ☑ | ☑ |
-| P1 | Domain model and contracts | ☐ | ☐ |
+| P1 | Domain model and contracts | ☑ | ☑ |
 | P2 | Orders and pickup points (F1) | ☐ | ☐ |
 | P3 | Delivery window (F3) | ☐ | ☐ |
 | P4 | Groups and live tracking (F2) | ☐ | ☐ |
@@ -65,7 +65,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 4. `prisma/seed.ts`: 1 campus, 3 hubs, 6 slots per hub, deterministic IDs
 5. Unit tests for every legal and illegal transition
 
-**Deps (names):** prisma, @prisma/client, zod
+**Deps (names):** prisma, @prisma/client, @prisma/adapter-pg, pg, @types/pg, zod
 **Gate:** `docker compose up -d && pnpm --filter api prisma migrate dev && pnpm --filter api prisma db seed && pnpm check`
 **PASS:** migration applies, seed inserts 1 campus, 3 hubs, 18 slots (verify with a count query), tests `U-SM-*` all pass.
 **Commits**
