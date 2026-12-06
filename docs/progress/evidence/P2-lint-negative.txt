@@ -1,0 +1,11 @@
+$ eslint . && prettier --check .
+
+/home/k1shu/Desktop/codes/swiggy-food-for-thoughts/packages/shared/src/index.ts
+   7:3  error  process.env is only allowed in apps/api/src/config.ts and apps/api/prisma.config.ts  no-restricted-syntax
+   8:3  error  Use injected Clock instead of Date.now() in domain/shared code                       no-restricted-syntax
+   9:3  error  Use injected Clock instead of argument-less new Date() in domain/shared code         no-restricted-syntax
+  10:3  error  Use injected seeded RNG instead of Math.random() in domain/shared code               no-restricted-syntax
+
+✖ 4 problems (4 errors, 0 warnings)
+
+[ELIFECYCLE] Command failed with exit code 1.

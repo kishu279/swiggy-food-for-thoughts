@@ -1,0 +1,91 @@
+import {
+  CreateOrderInputSchema,
+  DomainError,
+  HubDtoSchema,
+} from "@campus-drop/shared";
+import type { PrismaClient } from "@prisma/client";
+import { Router, type NextFunction, type Response } from "express";
+import type { Clock } from "../clock.js";
+import type { AppConfig } from "../config.js";
+import { createOrder, getOrderForSession } from "../domain/orders.js";
+import type { SwiggyPort } from "../swiggy/port.js";
+import {
+  createDemoAuthHandler,
+  requireRole,
+  type AuthenticatedRequest,
+} from "./auth.js";
+
+export interface RouterDeps {
+  config: AppConfig;
+  prisma: PrismaClient;
+  swiggy: SwiggyPort;
+  clock: Clock;
+}
+
+export function createApiRouter(deps: RouterDeps): Router {
+  const router = Router();
+
+  router.post("/auth/demo", createDemoAuthHandler(deps.config));
+
+  router.get(
+    "/hubs",
+    requireRole(deps.config, "student"),
+    async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const hubs = await deps.prisma.hub.findMany({
+          orderBy: { id: "asc" },
+        });
+        res.status(200).json(hubs.map((h) => HubDtoSchema.parse(h)));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/orders",
+    requireRole(deps.config, "student"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const input = CreateOrderInputSchema.parse(req.body);
+        const studentId = req.session?.studentId;
+        if (!studentId) {
+          throw new DomainError("UNAUTHENTICATED", "Student session required");
+        }
+        const order = await createOrder(
+          {
+            prisma: deps.prisma,
+            swiggy: deps.swiggy,
+            clock: deps.clock,
+            config: deps.config,
+          },
+          input,
+          studentId,
+        );
+        res.status(201).json(order);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/orders/:id",
+    requireRole(deps.config, "student", "rider", "hub"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const session = req.session;
+        if (!session) {
+          throw new DomainError("UNAUTHENTICATED", "Session required");
+        }
+        const orderId = String(req.params.id ?? "");
+        const order = await getOrderForSession(deps.prisma, orderId, session);
+        res.status(200).json(order);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  return router;
+}

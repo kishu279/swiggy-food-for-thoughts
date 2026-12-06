@@ -28,10 +28,11 @@ Rules:
 - `U-SM-03` terminal states (`PICKED_UP`, `CANCELLED`) accept no events; `FAILED_PICKUP` accepts only `redirect`; `REDIRECTED` is non-terminal and accepts `arrive_hub`
 
 **API — orders and hubs (P2)**
+- `U-SH-01` Prisma `OrderStatus` enum values equal shared `ORDER_STATUSES` values
 - `T-API-01` `POST /orders` with a valid hub and slot → 201, status `CONFIRMED`, `swiggyOrderRef` set
-- `T-API-02` unknown hub → 400/404 with `{code,message}`
-- `T-API-03` malformed body → 400 with zod issue summary, no stack trace
-- `T-API-04` `SwiggyPort` failure → order not created, slot counter unchanged
+- `T-API-02` unknown hub → 404 `HUB_NOT_FOUND` with `{code,message}`; slot not in hub → 400 `SLOT_HUB_MISMATCH`; `DOOR` → 400 `PICKUP_MODE_UNSUPPORTED`
+- `T-API-03` malformed body → 400 `VALIDATION_ERROR` with zod issue summary, no stack trace
+- `T-API-04` `SwiggyPort` failure → 502 `SWIGGY_UNAVAILABLE` and zero `Order` rows (slot counter rollback activates in P3)
 
 **Concurrency (P3)**
 - `T-CC-01` N parallel bookings vs capacity M → exactly M successes

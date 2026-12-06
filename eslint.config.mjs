@@ -2,12 +2,77 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**"],
+    ignores: [
+      "**/dist/**",
+      "**/node_modules/**",
+      "**/coverage/**",
+      "**/generated/**",
+    ],
   },
   ...tseslint.configs.recommended,
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
+    },
+  },
+  {
+    files: ["apps/**/*.ts", "packages/**/*.ts"],
+    ignores: [
+      "apps/api/src/config.ts",
+      "apps/api/prisma.config.ts",
+      "apps/api/test/**",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            'MemberExpression[object.name="process"][property.name="env"]',
+          message:
+            "process.env is only allowed in apps/api/src/config.ts and apps/api/prisma.config.ts.",
+        },
+        {
+          selector:
+            'CallExpression[callee.object.name="console"][callee.property.name="log"]',
+          message: "Use pino logger instead of console.log outside scripts/.",
+        },
+      ],
+    },
+  },
+  {
+    files: ["apps/api/src/domain/**/*.ts", "packages/shared/src/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            'MemberExpression[object.name="process"][property.name="env"]',
+          message:
+            "process.env is only allowed in apps/api/src/config.ts and apps/api/prisma.config.ts.",
+        },
+        {
+          selector:
+            'CallExpression[callee.object.name="console"][callee.property.name="log"]',
+          message: "Use pino logger instead of console.log outside scripts/.",
+        },
+        {
+          selector:
+            'CallExpression[callee.object.name="Date"][callee.property.name="now"]',
+          message:
+            "Use injected Clock instead of Date.now() in domain/shared code.",
+        },
+        {
+          selector: 'NewExpression[callee.name="Date"][arguments.length=0]',
+          message:
+            "Use injected Clock instead of argument-less new Date() in domain/shared code.",
+        },
+        {
+          selector:
+            'CallExpression[callee.object.name="Math"][callee.property.name="random"]',
+          message:
+            "Use injected seeded RNG instead of Math.random() in domain/shared code.",
+        },
+      ],
     },
   },
 );

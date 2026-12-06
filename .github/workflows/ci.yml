@@ -13,6 +13,21 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_USER: campus
+          POSTGRES_PASSWORD: campus_dev_only
+          POSTGRES_DB: campus_drop
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,4 +45,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run checks
+        env:
+          DATABASE_URL: postgresql://campus:campus_dev_only@localhost:5432/campus_drop?schema=public
+          TEST_DATABASE_URL: postgresql://campus:campus_dev_only@localhost:5432/campus_drop_test?schema=public
         run: pnpm check

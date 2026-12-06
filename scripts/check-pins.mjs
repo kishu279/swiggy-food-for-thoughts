@@ -92,12 +92,21 @@ export function checkPins(rootDir = process.cwd()) {
     const lines = readFileSync(wfPath, "utf8").split(/\r?\n/);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? "";
-      const match = line.match(/^\s*(?:-\s*)?uses:\s*(.+)$/);
-      if (!match) continue;
-      const usesVal = stripYamlComment(match[1] ?? "");
-      if (usesVal.startsWith("./")) continue;
-      if (!SHA40_USES_RE.test(usesVal)) {
-        violations.push(`${relPath}:${i + 1} -> uses: "${usesVal}"`);
+      const usesMatch = line.match(/^\s*(?:-\s*)?uses:\s*(.+)$/);
+      if (usesMatch) {
+        const usesVal = stripYamlComment(usesMatch[1] ?? "");
+        if (usesVal.startsWith("./")) continue;
+        if (!SHA40_USES_RE.test(usesVal)) {
+          violations.push(`${relPath}:${i + 1} -> uses: "${usesVal}"`);
+        }
+        continue;
+      }
+      const imageMatch = line.match(/^\s*(?:-\s*)?image:\s*(.+)$/);
+      if (imageMatch) {
+        const imageVal = stripYamlComment(imageMatch[1] ?? "");
+        if (!EXACT_IMAGE_RE.test(imageVal)) {
+          violations.push(`${relPath}:${i + 1} -> image: "${imageVal}"`);
+        }
       }
     }
   }

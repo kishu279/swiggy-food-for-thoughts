@@ -84,4 +84,17 @@ describe("checkPins", () => {
     const res = checkPins(dir);
     expect(res.violations).toHaveLength(0);
   });
+
+  it("fails when a workflow services image is latest, major-only, or untagged", () => {
+    const dir = makeTempRepo();
+    mkdirSync(join(dir, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(dir, ".github", "workflows", "ci.yml"),
+      "jobs:\n  build:\n    services:\n      pg:\n        image: postgres:17\n",
+    );
+
+    const res = checkPins(dir);
+    expect(res.violations).toHaveLength(1);
+    expect(res.violations[0]).toContain("postgres:17");
+  });
 });

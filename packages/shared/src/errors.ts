@@ -1,19 +1,25 @@
 export type ErrorCode =
   | "VALIDATION_ERROR"
-  | "ILLEGAL_TRANSITION"
-  | "SLOT_FULL"
-  | "NOT_FOUND"
+  | "PICKUP_MODE_UNSUPPORTED"
+  | "SLOT_HUB_MISMATCH"
+  | "UNAUTHENTICATED"
   | "UNAUTHORIZED"
   | "FORBIDDEN"
+  | "HUB_NOT_FOUND"
+  | "SLOT_NOT_FOUND"
+  | "ORDER_NOT_FOUND"
+  | "NOT_FOUND"
+  | "ILLEGAL_TRANSITION"
+  | "SLOT_FULL"
   | "CONFLICT"
   | "TOKEN_USED"
   | "TOKEN_EXPIRED"
   | "TOKEN_INVALID"
-  | "SWIGGY_UNAVAILABLE"
   | "SWIGGY_REJECTED"
+  | "SWIGGY_UNAVAILABLE"
   | "SWIGGY_TIMEOUT"
   | "NOT_SUPPORTED"
-  | "INTERNAL_ERROR";
+  | "INTERNAL";
 
 export class DomainError extends Error {
   public readonly code: ErrorCode;

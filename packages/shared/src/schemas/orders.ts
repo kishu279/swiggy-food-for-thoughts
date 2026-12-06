@@ -32,6 +32,15 @@ export const ErrorBodySchema = z.object({
   message: z.string().min(1),
 });
 
+export const DemoRoleSchema = z.enum(["student", "rider", "hub"]);
+
+export const DemoAuthInputSchema = z.object({
+  role: DemoRoleSchema,
+  studentId: z.string().min(1).optional(),
+});
+
+export type DemoRole = z.infer<typeof DemoRoleSchema>;
+export type DemoAuthInput = z.infer<typeof DemoAuthInputSchema>;
 export type PickupMode = z.infer<typeof PickupModeSchema>;
 export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
 export type OrderDto = z.infer<typeof OrderDtoSchema>;

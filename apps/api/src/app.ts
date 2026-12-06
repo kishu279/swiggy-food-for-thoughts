@@ -1,0 +1,52 @@
+import { DomainError } from "@campus-drop/shared";
+import type { PrismaClient } from "@prisma/client";
+import cors from "cors";
+import express, { type Express } from "express";
+import helmet from "helmet";
+import type { Logger } from "pino";
+import type { Clock } from "./clock.js";
+import type { AppConfig } from "./config.js";
+import { createErrorHandler, notFoundHandler } from "./http/error-mapper.js";
+import { createApiRouter } from "./http/routes.js";
+import type { SwiggyPort } from "./swiggy/port.js";
+
+export interface AppDeps {
+  config: AppConfig;
+  prisma: PrismaClient;
+  swiggy: SwiggyPort;
+  clock: Clock;
+  logger: Logger;
+}
+
+export function createApp(deps: AppDeps): Express {
+  if (deps.config.SWIGGY_ADAPTER === "mcp") {
+    throw new DomainError(
+      "NOT_SUPPORTED",
+      "Swiggy MCP adapter is not verified or supported",
+    );
+  }
+
+  const app = express();
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: deps.config.WEB_ORIGIN,
+      credentials: true,
+    }),
+  );
+  app.use(express.json());
+
+  app.use(
+    createApiRouter({
+      config: deps.config,
+      prisma: deps.prisma,
+      swiggy: deps.swiggy,
+      clock: deps.clock,
+    }),
+  );
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(deps.logger));
+
+  return app;
+}
