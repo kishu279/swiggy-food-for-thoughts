@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { Redis } from "ioredis";
 import pg from "pg";
 
 const DEFAULT_TEST_DB_URL =
@@ -14,6 +15,14 @@ export default async function setup(): Promise<void> {
 
   const testDbUrl = process.env.TEST_DATABASE_URL || DEFAULT_TEST_DB_URL;
   process.env.TEST_DATABASE_URL = testDbUrl;
+
+  const parsed = new URL(testDbUrl);
+  const dbName = parsed.pathname.replace(/^\//, "");
+  if (!dbName.endsWith("_test")) {
+    throw new Error(
+      `Refusing to migrate or truncate non-test database "${dbName}" (must end with "_test")`,
+    );
+  }
 
   const devRedisUrl = process.env.REDIS_URL || "redis://localhost:6379";
   const testRedisUrl = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
@@ -30,19 +39,17 @@ export default async function setup(): Promise<void> {
   }
   process.env.TEST_REDIS_URL = testRedisUrl;
 
-  const parsed = new URL(testDbUrl);
-  const dbName = parsed.pathname.replace(/^\//, "");
-  if (!dbName.endsWith("_test")) {
-    throw new Error(
-      `Refusing to migrate or truncate non-test database "${dbName}" (must end with "_test")`,
-    );
-  }
-
   const adminUrl = new URL(testDbUrl);
   adminUrl.pathname = "/postgres";
 
   const client = new pg.Client({ connectionString: adminUrl.toString() });
-  await client.connect();
+  try {
+    await client.connect();
+  } catch {
+    throw new Error(
+      `Postgres not reachable at ${parsed.host}; run docker compose up -d`,
+    );
+  }
   try {
     const res = await client.query(
       "SELECT 1 FROM pg_database WHERE datname = $1",
@@ -53,6 +60,24 @@ export default async function setup(): Promise<void> {
     }
   } finally {
     await client.end();
+  }
+
+  const redisParsed = new URL(testRedisUrl);
+  const redis = new Redis(testRedisUrl, {
+    maxRetriesPerRequest: 1,
+    enableOfflineQueue: false,
+    lazyConnect: true,
+  });
+  redis.on("error", () => {});
+  try {
+    await redis.connect();
+    await redis.ping();
+  } catch {
+    throw new Error(
+      `Redis not reachable at ${redisParsed.host}; run docker compose up -d`,
+    );
+  } finally {
+    redis.disconnect();
   }
 
   execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
