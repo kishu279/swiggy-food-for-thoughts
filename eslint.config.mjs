@@ -16,7 +16,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/**/*.ts", "packages/**/*.ts"],
+    files: ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts"],
     ignores: [
       "apps/api/src/config.ts",
       "apps/api/prisma.config.ts",
@@ -71,6 +71,23 @@ export default tseslint.config(
             'CallExpression[callee.object.name="Math"][callee.property.name="random"]',
           message:
             "Use injected seeded RNG instead of Math.random() in domain/shared code.",
+        },
+      ],
+    },
+  },
+  {
+    files: ["packages/shared/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["node:*"],
+              message:
+                "packages/shared must stay browser-safe and cannot import node:* built-ins.",
+            },
+          ],
         },
       ],
     },
