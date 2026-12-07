@@ -50,6 +50,7 @@ Rules:
 - `T-GR-01` auto-groups orders for same `(hubId, slotId)` and isolates different slots
 - `T-GR-02` `POST /groups/:id/join` toggles opt-in and rejects non-owner student with `403 FORBIDDEN`
 - `T-GR-03` group status follows dispatch (`ASSIGNED`) and cancel (`CLOSED`); `GET /orders` scopes to student
+- `T-GR-04` concurrent transitions on different members of one group leave `Group.status` equal to `deriveGroupStatus(members)`
 - `T-RT-01` two group clients receive the same `order.status`, p95 under 1000 ms over 50 runs
 - `T-RT-02` a client outside the group receives nothing
 - `T-RT-03` joining a room the user may not access is rejected

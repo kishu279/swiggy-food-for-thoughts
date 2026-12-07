@@ -1,9 +1,11 @@
+import { deriveGroupStatus, type OrderStatus } from "@campus-drop/shared";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { parseConfig, type AppConfig } from "../src/config.js";
+import { applyTransition } from "../src/domain/transitions.js";
 import { createLogger } from "../src/logger.js";
 import { createRedisClient } from "../src/redis/client.js";
 import { MockSwiggyAdapter } from "../src/swiggy/mock.js";
@@ -273,5 +275,60 @@ describe("Groups & Student Orders API", () => {
       .expect(200);
     expect(closedGroup.body.status).toBe("CLOSED");
     expect(closedGroup.body.memberCount).toBe(0);
+  });
+
+  it("T-GR-04 concurrent transitions on different members leave Group.status == deriveGroupStatus(members)", async () => {
+    const cookies = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => loginAs("student", `stu-c-${i}`)),
+    );
+
+    const created = await Promise.all(
+      cookies.map((cookie, i) =>
+        request(app)
+          .post("/orders")
+          .set("Cookie", cookie)
+          .send({
+            hubId: "hub-alpha",
+            slotId: "slot-1",
+            pickupMode: "HUB",
+            swiggyOrderRef: `SWG-CONC-${i}`,
+          })
+          .expect(201),
+      ),
+    );
+
+    const groupId = created[0]!.body.groupId as string;
+
+    // Run 8 concurrent transitions on distinct members (4 cancel, 4 assign)
+    await Promise.all(
+      created.map((res, i) => {
+        const orderId = res.body.id as string;
+        if (i < 4) {
+          return request(app)
+            .post(`/orders/${orderId}/cancel`)
+            .set("Cookie", cookies[i]!)
+            .expect(200);
+        }
+        return prisma.$transaction((tx) =>
+          applyTransition(
+            tx,
+            { id: orderId, status: "CONFIRMED" },
+            "assign",
+            { now: fixedNow },
+            { riderId: "rider-conc" },
+          ),
+        );
+      }),
+    );
+
+    const group = await prisma.group.findUniqueOrThrow({
+      where: { id: groupId },
+      include: { orders: { select: { status: true } } },
+    });
+    const expected = deriveGroupStatus(
+      group.orders.map((o) => o.status as OrderStatus),
+    );
+    expect(group.status).toBe(expected);
+    expect(group.status).toBe("ASSIGNED");
   });
 });
