@@ -269,7 +269,7 @@ describe("QR Pickup Tokens & Scan Security", () => {
     expect(tok.usedAt).toBeNull();
   });
 
-  it("T-QR-05 verify p95 < 100ms over 200 runs", async () => {
+  it("T-QR-05 verify function only: p95 < 100ms over 200 runs", async () => {
     const { token } = await createReadyOrder();
     const samplesMs: number[] = [];
 
@@ -310,8 +310,104 @@ describe("QR Pickup Tokens & Scan Security", () => {
     expect(p95).toBeLessThan(100);
   });
 
+  it("T-QR-05-http POST /hub/scan end-to-end against Postgres: p95 < 100ms over 200 distinct READY orders", async () => {
+    const hubCookie = await loginAs("hub");
+    const expiresAt = new Date(
+      slotEndsAt.getTime() + config.QR_GRACE_MINUTES * 60_000,
+    );
+    const { signPickupToken } = await import("../src/qr/token.js");
+
+    await prisma.group.create({
+      data: {
+        id: "grp-bench-1",
+        hubId: "hub-alpha",
+        slotId: "slot-qr-1",
+        status: "AT_HUB",
+      },
+    });
+
+    const tokens: string[] = [];
+    const orderRows = [];
+    const tokenRows = [];
+    const memberRows = [];
+    for (let i = 0; i < 200; i++) {
+      const orderId = `ord-bench-${i}`;
+      const nonce = `nonce-${String(i).padStart(8, "0")}-abcdef1234567890`;
+      orderRows.push({
+        id: orderId,
+        studentId: `stu-bench-${i}`,
+        hubId: "hub-alpha",
+        slotId: "slot-qr-1",
+        groupId: "grp-bench-1",
+        riderId: "rider-1",
+        pickupMode: "HUB" as const,
+        status: "READY" as const,
+        swiggyOrderRef: `SWG-BENCH-${i}`,
+        holdUntil: expiresAt,
+        readyAt: currentNow,
+      });
+      tokenRows.push({
+        id: `tok-bench-${i}`,
+        orderId,
+        nonce,
+        expiresAt,
+      });
+      memberRows.push({
+        groupId: "grp-bench-1",
+        orderId,
+        optedIn: false,
+      });
+      tokens.push(signPickupToken(orderId, nonce, expiresAt, config.QR_SECRET));
+    }
+
+    await prisma.order.createMany({ data: orderRows });
+    await prisma.pickupToken.createMany({ data: tokenRows });
+    await prisma.groupMember.createMany({ data: memberRows });
+
+    const samplesMs: number[] = [];
+    for (const token of tokens) {
+      const start = performance.now();
+      const res = await request(app)
+        .post("/hub/scan")
+        .set("Cookie", hubCookie)
+        .send({ token })
+        .expect(200);
+      const elapsed = performance.now() - start;
+      expect(res.body.status).toBe("PICKED_UP");
+      samplesMs.push(elapsed);
+    }
+
+    const sorted = [...samplesMs].sort((a, b) => a - b);
+    const p50 = sorted[Math.floor(sorted.length * 0.5)] ?? 0;
+    const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1] ?? 0;
+    const max = sorted[sorted.length - 1] ?? 0;
+
+    const evidenceOut = process.env.EVIDENCE_OUT?.trim();
+    const evidenceDir = evidenceOut
+      ? isAbsolute(evidenceOut)
+        ? evidenceOut
+        : resolve(process.cwd(), "../..", evidenceOut)
+      : tmpdir();
+    mkdirSync(evidenceDir, { recursive: true });
+    const report = [
+      "T-QR-05-http POST /hub/scan end-to-end against Postgres (200 distinct READY orders)",
+      `p50_ms=${p50.toFixed(4)}`,
+      `p95_ms=${p95.toFixed(4)}`,
+      `max_ms=${max.toFixed(4)}`,
+      `runs_ms=${samplesMs.map((n) => n.toFixed(4)).join(",")}`,
+      "",
+    ].join("\n");
+    writeFileSync(
+      resolve(evidenceDir, "P5-qr05-http-latency.txt"),
+      report,
+      "utf8",
+    );
+
+    expect(p95).toBeLessThan(100);
+  }, 20000);
+
   it("T-QR-06 two simultaneous scans -> exactly one 200 and one 409 TOKEN_USED", async () => {
-    const { token, hubCookie } = await createReadyOrder();
+    const { orderId, token, hubCookie } = await createReadyOrder();
 
     const [r1, r2] = await Promise.all([
       request(app).post("/hub/scan").set("Cookie", hubCookie).send({ token }),
@@ -322,6 +418,21 @@ describe("QR Pickup Tokens & Scan Security", () => {
     expect(statuses).toEqual([200, 409]);
     const failed = r1.status === 409 ? r1 : r2;
     expect(failed.body.code).toBe("TOKEN_USED");
+
+    const tokenRow = await prisma.pickupToken.findUniqueOrThrow({
+      where: { orderId },
+    });
+    expect(tokenRow.usedAt).not.toBeNull();
+
+    const orderRow = await prisma.order.findUniqueOrThrow({
+      where: { id: orderId },
+    });
+    expect(orderRow.status).toBe("PICKED_UP");
+
+    const pickupMetrics = await prisma.metricEvent.findMany({
+      where: { orderId, type: "pickup_success" },
+    });
+    expect(pickupMetrics).toHaveLength(1);
   });
 
   it("T-QR-07 token re-issue invalidates old token and new token works", async () => {
