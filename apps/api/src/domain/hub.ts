@@ -98,7 +98,7 @@ export async function scanPickupToken(
 
 export async function listHubOrders(prisma: PrismaClient): Promise<OrderDto[]> {
   const rows = await prisma.order.findMany({
-    where: { status: { in: ["AT_HUB", "READY"] } },
+    where: { status: { in: ["REDIRECTED", "AT_HUB", "READY"] } },
     orderBy: { createdAt: "asc" },
   });
   return rows.map(toOrderDto);

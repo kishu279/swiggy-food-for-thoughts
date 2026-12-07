@@ -7,3 +7,5 @@
 - Group membership movement on order redirect (P6)
 - Hub scoping for hub staff sessions
 - Scan rate limiting on `POST /hub/scan`
+- Student distance-to-hub location capture for risk scoring
+- Automatic late-rescue redirect of `FAILED_PICKUP` orders in `runRiskTick`

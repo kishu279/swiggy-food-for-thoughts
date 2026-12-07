@@ -234,10 +234,15 @@ export async function consumePickupTokenInTx(
     throw new DomainError("TOKEN_USED", "Pickup token already used");
   }
 
-  const order = await tx.order.findUnique({
-    where: { id: parsed.orderId },
-    select: { id: true, status: true },
-  });
+  const orderRows = await tx.$queryRaw<
+    Array<{ id: string; status: OrderStatus }>
+  >`
+    SELECT "id", "status"
+    FROM "Order"
+    WHERE "id" = ${parsed.orderId}
+    FOR UPDATE
+  `;
+  const order = orderRows[0];
   if (!order) {
     throw new DomainError("TOKEN_INVALID", "Invalid pickup token");
   }

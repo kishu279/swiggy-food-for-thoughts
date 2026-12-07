@@ -6,6 +6,12 @@ export function createLogger(level: string): Logger {
     redact: [
       "req.headers.cookie",
       "req.headers.authorization",
+      "authorization",
+      "*.authorization",
+      "apiKey",
+      "*.apiKey",
+      "AI_API_KEY",
+      "*.AI_API_KEY",
       "token",
       "*.token",
     ],

@@ -1,7 +1,7 @@
 import { createServer, type Server as HttpServer } from "node:http";
 import type { Express } from "express";
 import { createApp, type AppDeps } from "./app.js";
-import { systemClock } from "./clock.js";
+import { OffsetClock, systemClock } from "./clock.js";
 import { config } from "./config.js";
 import { prisma } from "./db/client.js";
 import { type EventBus, noopEventBus } from "./domain/events.js";
@@ -12,6 +12,8 @@ import {
   type RealtimeHandle,
 } from "./realtime/socket.js";
 import { createRedisClient } from "./redis/client.js";
+import { createLlmDrafter } from "./risk/llm.js";
+import { startRiskInterval } from "./risk/tick.js";
 import { createSwiggyAdapter } from "./swiggy/index.js";
 
 export { createApp, type AppDeps } from "./app.js";
@@ -50,14 +52,36 @@ if (config.NODE_ENV !== "test") {
   await redis.connect();
   const reconciled = await reconcileSlotCounters(redis, prisma);
   logger.info({ slots: reconciled }, "Reconciled Redis slot counters");
-  const { httpServer } = await createAppWithRealtime({
+  const clock = new OffsetClock(systemClock);
+  const drafter = createLlmDrafter({ config, logger });
+  const { httpServer, realtime } = await createAppWithRealtime({
     config,
     prisma,
     redis,
     swiggy,
-    clock: systemClock,
+    clock,
     logger,
+    drafter,
   });
+
+  const stopRiskInterval = startRiskInterval({
+    prisma,
+    redis,
+    config,
+    clock,
+    logger,
+    eventBus: realtime.eventBus,
+    drafter,
+  });
+
+  const shutdown = () => {
+    stopRiskInterval();
+    void realtime.close().finally(() => {
+      httpServer.close();
+    });
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
 
   httpServer.listen(config.PORT, () => {
     logger.info({ port: config.PORT }, "Campus Drop API listening");

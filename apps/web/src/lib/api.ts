@@ -60,6 +60,18 @@ export interface RiderGroupSummaryDto {
   pendingArrivalCount: number;
 }
 
+export interface HealthDto {
+  ok: true;
+  demoControls: boolean;
+}
+
+export interface RiskTickResultDto {
+  skipped: boolean;
+  failedCount: number;
+  warnedCount: number;
+  redirectedCount: number;
+}
+
 export class ApiClientError extends Error {
   constructor(
     public readonly status: number,
@@ -186,5 +198,24 @@ export async function scanHubToken(token: string): Promise<OrderDto> {
   return request<OrderDto>("/hub/scan", {
     method: "POST",
     body: JSON.stringify({ token }),
+  });
+}
+
+export async function fetchHealth(): Promise<HealthDto> {
+  return request<HealthDto>("/health");
+}
+
+export async function advanceDemoClock(
+  minutes: number,
+): Promise<{ now: string }> {
+  return request<{ now: string }>("/demo/clock/advance", {
+    method: "POST",
+    body: JSON.stringify({ minutes }),
+  });
+}
+
+export async function triggerDemoRiskTick(): Promise<RiskTickResultDto> {
+  return request<RiskTickResultDto>("/demo/risk/tick", {
+    method: "POST",
   });
 }

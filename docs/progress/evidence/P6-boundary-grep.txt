@@ -1,0 +1,30 @@
+=== process.env outside config.ts / prisma.config.ts / test ===
+=== console.log in apps/ or packages/ ===
+=== status = assignments outside transitions.ts ===
+apps/web/src/App.tsx:424:        if (payload.status === "REDIRECTED") {
+apps/web/src/App.tsx:518:        {order.status === "PICKED_UP" ? (
+apps/web/src/App.tsx:524:      {order.status === "READY" && qr ? (
+apps/web/src/App.tsx:797:                {order.status === "AT_HUB" ? (
+apps/web/src/App.tsx:804:                ) : order.status === "REDIRECTED" ? (
+apps/api/src/domain/orders.ts:164:          group.status === "FORMING"
+apps/api/src/domain/rider.ts:92:      (o) => o.status === "ASSIGNED" || o.status === "REDIRECTED",
+=== fetch( outside apps/api/src/risk/llm.ts and tests ===
+=== AI_API_KEY occurrences ===
+apps/api/src/logger.ts:13:      "AI_API_KEY",
+apps/api/src/logger.ts:14:      "*.AI_API_KEY",
+apps/api/src/risk/llm.ts:37:        !deps.config.AI_API_KEY
+apps/api/src/risk/llm.ts:62:            Authorization: `Bearer ${deps.config.AI_API_KEY}`,
+apps/api/src/config.ts:51:    AI_API_KEY: z.string().default(""),
+apps/api/src/config.ts:75:      if (!data.AI_API_KEY || data.AI_API_KEY.trim().length === 0) {
+apps/api/src/config.ts:78:          path: ["AI_API_KEY"],
+apps/api/src/config.ts:79:          message: "AI_API_KEY is required when AI_REDIRECT_ENABLED is true",
+apps/api/test/llm.test.ts:22:    AI_API_KEY: "sk-super-secret-do-not-log",
+apps/api/test/llm.test.ts:51:          "AI_API_KEY",
+apps/api/test/llm.test.ts:52:          "*.AI_API_KEY",
+apps/api/test/llm.test.ts:158:        apiKey: enabledConfig.AI_API_KEY,
+apps/api/test/llm.test.ts:159:        authorization: `Bearer ${enabledConfig.AI_API_KEY}`,
+.env.example:19:AI_API_KEY=
+=== redirect.create occurrences ===
+apps/api/src/risk/redirect.ts:238:      await tx.redirect.create({
+=== package.json diff since phase/p5-pickup ===
+=== swiggy/ diff since phase/p5-pickup ===

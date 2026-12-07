@@ -10,6 +10,7 @@ import type { EventBus } from "./domain/events.js";
 import { createErrorHandler, notFoundHandler } from "./http/error-mapper.js";
 import { createApiRouter } from "./http/routes.js";
 import type { CampusRedis } from "./redis/client.js";
+import type { RiskMessageDrafter } from "./risk/tick.js";
 import type { SwiggyPort } from "./swiggy/port.js";
 
 export interface AppDeps {
@@ -20,6 +21,7 @@ export interface AppDeps {
   clock: Clock;
   logger: Logger;
   eventBus?: EventBus;
+  drafter?: RiskMessageDrafter;
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -49,6 +51,7 @@ export function createApp(deps: AppDeps): Express {
       clock: deps.clock,
       logger: deps.logger,
       ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+      ...(deps.drafter ? { drafter: deps.drafter } : {}),
     }),
   );
 
