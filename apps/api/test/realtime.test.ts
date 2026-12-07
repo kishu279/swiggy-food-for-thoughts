@@ -1,6 +1,7 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { isAbsolute, resolve } from "node:path";
 import {
   type GroupUpdatedPayload,
   GroupUpdatedPayloadSchema,
@@ -339,10 +340,14 @@ describe("Realtime Socket.io & Fan-out", () => {
         "",
       ].join("\n");
 
-      const evidencePath = resolve(
-        process.cwd(),
-        "../../docs/progress/evidence/P4-rt-latency.txt",
-      );
+      const evidenceOut = process.env.EVIDENCE_OUT?.trim();
+      const evidenceDir = evidenceOut
+        ? isAbsolute(evidenceOut)
+          ? evidenceOut
+          : resolve(process.cwd(), "../..", evidenceOut)
+        : tmpdir();
+      mkdirSync(evidenceDir, { recursive: true });
+      const evidencePath = resolve(evidenceDir, "P4-rt-latency.txt");
       writeFileSync(evidencePath, report, "utf8");
 
       expect(p95).toBeLessThan(1000);
