@@ -12,6 +12,7 @@ export const SESSION_COOKIE_NAME = "cd_session";
 export interface DemoSession {
   role: DemoRole;
   studentId?: string;
+  riderId?: string;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -55,8 +56,11 @@ export function verifySessionToken(
     ) as unknown;
     const parsed = DemoAuthInputSchema.safeParse(raw);
     if (!parsed.success) return null;
-    if (parsed.data.studentId !== undefined) {
+    if (parsed.data.role === "student" && parsed.data.studentId !== undefined) {
       return { role: parsed.data.role, studentId: parsed.data.studentId };
+    }
+    if (parsed.data.role === "rider" && parsed.data.riderId !== undefined) {
+      return { role: parsed.data.role, riderId: parsed.data.riderId };
     }
     return { role: parsed.data.role };
   } catch {
@@ -88,7 +92,12 @@ export function createDemoAuthHandler(config: AppConfig): RequestHandler {
       const session: DemoSession =
         input.role === "student"
           ? { role: "student", studentId: input.studentId ?? "student-1" }
-          : { role: input.role };
+          : input.role === "rider"
+            ? {
+                role: "rider",
+                ...(input.riderId ? { riderId: input.riderId } : {}),
+              }
+            : { role: input.role };
       const token = createSessionToken(session, config.COOKIE_SECRET);
       res.cookie(SESSION_COOKIE_NAME, token, {
         httpOnly: true,

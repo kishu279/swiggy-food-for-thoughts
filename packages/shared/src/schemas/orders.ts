@@ -34,10 +34,21 @@ export const ErrorBodySchema = z.object({
 
 export const DemoRoleSchema = z.enum(["student", "rider", "hub"]);
 
-export const DemoAuthInputSchema = z.object({
-  role: DemoRoleSchema,
-  studentId: z.string().min(1).optional(),
-});
+export const DemoAuthInputSchema = z
+  .object({
+    role: DemoRoleSchema,
+    studentId: z.string().min(1).optional(),
+    riderId: z.string().min(1).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === "rider" && !data.riderId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["riderId"],
+        message: "riderId is required when role is rider",
+      });
+    }
+  });
 
 export type DemoRole = z.infer<typeof DemoRoleSchema>;
 export type DemoAuthInput = z.infer<typeof DemoAuthInputSchema>;

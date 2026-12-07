@@ -217,7 +217,10 @@ describe("Orders API & Enum Contracts", () => {
 
     // Wrong role
     const riderAgent = request.agent(app);
-    await riderAgent.post("/auth/demo").send({ role: "rider" }).expect(204);
+    await riderAgent
+      .post("/auth/demo")
+      .send({ role: "rider", riderId: "rider-1" })
+      .expect(204);
     const forbid = await riderAgent.get("/hubs").expect(403);
     expect(forbid.body).toEqual({
       code: "FORBIDDEN",

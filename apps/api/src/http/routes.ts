@@ -14,6 +14,7 @@ import type { AppConfig } from "../config.js";
 import { assignSlotBatch } from "../dispatch/batch.js";
 import type { EventBus } from "../domain/events.js";
 import { getGroupForSession, joinGroup } from "../domain/groups.js";
+import { arriveAtHubForGroup, listGroupsForRider } from "../domain/rider.js";
 import {
   cancelOrder,
   createOrder,
@@ -230,6 +231,49 @@ export function createApiRouter(deps: RouterDeps): Router {
           },
           slotId,
           input.riderId,
+        );
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/rider/groups",
+    requireRole(deps.config, "rider"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const riderId = req.session?.riderId;
+        if (!riderId) {
+          throw new DomainError("UNAUTHENTICATED", "Rider session required");
+        }
+        const groups = await listGroupsForRider(deps.prisma, riderId);
+        res.status(200).json(groups);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/rider/groups/:id/arrive",
+    requireRole(deps.config, "rider"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const riderId = req.session?.riderId;
+        if (!riderId) {
+          throw new DomainError("UNAUTHENTICATED", "Rider session required");
+        }
+        const groupId = String(req.params.id ?? "");
+        const result = await arriveAtHubForGroup(
+          {
+            prisma: deps.prisma,
+            clock: deps.clock,
+            logger: deps.logger,
+            ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+          },
+          { groupId, riderId },
         );
         res.status(200).json(result);
       } catch (err) {
