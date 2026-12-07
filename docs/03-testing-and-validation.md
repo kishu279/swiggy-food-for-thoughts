@@ -71,12 +71,19 @@ Rules:
 - `T-E2E-API-01` full API happy path emits `ASSIGNED`, `AT_HUB`, `READY`, `PICKED_UP` in order and closes group
 
 **Risk (P6)**
-- `T-RK-01` `risk < T_WARN` (on-time student, low congestion) → `NO_ACTION`
-- `T-RK-02` `T_WARN <= risk < T_REDIRECT` (slightly late) → `EXTEND_HOLD` pushes `Order.holdUntil`, capped at `MAX_HOLD_MINUTES`
-- `T-RK-03` `risk >= T_REDIRECT` (very late, another hub has capacity) → `MOVE_TO_NEAREST_HUB` via `READY → REDIRECTED`, creates `Redirect`, updates `hubId`/`slotId`, joins target group, consumes target capacity
-- `T-RK-04` `T_WARN <= risk < T_REDIRECT`, groupmate present and opted in → `NOTIFY_GROUP_MEMBER`; `now > holdUntil` with no pickup → `READY → FAILED_PICKUP` (and `FAILED_PICKUP → REDIRECTED` works as late rescue)
+- `U-RK-01` `scoreRisk`: monotonic in each input; clamps to `[0, 1]`; history below `MIN_HISTORY` is ignored
+- `T-RK-01` `risk < T_WARN` (on-time student, low congestion) → `NO_ACTION` and no `RiskEvent`
+- `T-RK-02` `T_WARN <= risk < T_REDIRECT` (slightly late) → `EXTEND_HOLD` pushes `Order.holdUntil`, capped at `MAX_HOLD_MINUTES`; second tick inside cooldown writes nothing
+- `T-RK-03` `risk >= T_REDIRECT` (very late, another hub has capacity) → `MOVE_TO_NEAREST_HUB` via `READY → REDIRECTED`, creates `Redirect`, updates `hubId`/`slotId`/`groupId`/`holdUntil`, moves `GroupMember`, updates source/target counters & groups, delivers events after commit, old token fails `409 ORDER_NOT_READY`, new token scans to `PICKED_UP`
+- `T-RK-04` `T_WARN <= risk < T_REDIRECT`, groupmate present and opted in → `NOTIFY_GROUP_MEMBER` reaches groupmate's order room with no at-risk student identity; `now > holdUntil` with no pickup → `READY → FAILED_PICKUP`
 - `T-RK-05` repeat no-show history raises the score vs identical case without history
-- `T-RK-06` the LLM output cannot change the selected action; invalid output and timeout fall back to the template
+- `T-RK-06` with fake `fetch`: valid JSON used; invalid JSON/over-long/URL/wrong tone/timeout/non-2xx/flag-off fall back to template; chosen action identical; no PII in request body; `AI_API_KEY` never logged
+- `T-RK-07` `redirectOrder` from `FAILED_PICKUP` works at domain level (late rescue)
+- `T-RK-08` `risk >= T_REDIRECT` with no capacity anywhere → `EXTEND_HOLD` (or `NO_ACTION` at cap), `RiskEvent` written, no state change, counters untouched
+- `T-RK-09` 20 parallel redirect attempts into target capacity 3 → exactly 3 `REDIRECTED`; counters consistent with DB
+- `T-RK-10` scan racing redirect of same order → exactly one wins with clean counter compensation
+- `T-RK-11` two concurrent ticks → second skips on Redis lock
+- `T-DM-01` `DEMO_CONTROLS=false` → 404; `DEMO_CONTROLS=true` restricts to `hub` and clock advance expires QR (`410`)
 
 **Metrics (P7)**
 - `T-MT-01` after a scripted run, `pickup_success` count equals picked-up orders
