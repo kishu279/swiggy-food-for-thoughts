@@ -159,6 +159,13 @@ export async function createOrder(
           at: now,
         });
 
+        await recordMetric(tx, {
+          type: "slot_booked",
+          orderId,
+          dedupeKey: `slot_booked:${orderId}`,
+          at: now,
+        });
+
         const snapshot =
           group.status === "FORMING"
             ? {
