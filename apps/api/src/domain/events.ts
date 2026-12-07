@@ -64,9 +64,25 @@ export async function safePublishGroupUpdated(
   }
 }
 
+export async function safePublishRiskRedirect(
+  eventBus: EventBus,
+  logger: Logger,
+  event: RiskRedirectEvent,
+): Promise<void> {
+  try {
+    await eventBus.publishRiskRedirect(event);
+  } catch (err) {
+    logger.error(
+      { orderId: event.orderId, action: event.action, err },
+      "Failed to publish risk.redirect event",
+    );
+  }
+}
+
 export class AfterCommitQueue {
   private readonly orderEvents: OrderStatusEvent[] = [];
   private readonly groupEvents = new Map<string, GroupUpdatedEvent>();
+  private readonly riskEvents: RiskRedirectEvent[] = [];
 
   enqueueOrderStatus(event: OrderStatusEvent): void {
     this.orderEvents.push(event);
@@ -76,9 +92,14 @@ export class AfterCommitQueue {
     this.groupEvents.set(event.groupId, event);
   }
 
+  enqueueRiskRedirect(event: RiskRedirectEvent): void {
+    this.riskEvents.push(event);
+  }
+
   async flush(eventBus: EventBus, logger: Logger): Promise<void> {
     const orders = this.orderEvents.splice(0, this.orderEvents.length);
     const groups = Array.from(this.groupEvents.values());
+    const risks = this.riskEvents.splice(0, this.riskEvents.length);
     this.groupEvents.clear();
 
     for (const event of orders) {
@@ -86,6 +107,9 @@ export class AfterCommitQueue {
     }
     for (const event of groups) {
       await safePublishGroupUpdated(eventBus, logger, event);
+    }
+    for (const event of risks) {
+      await safePublishRiskRedirect(eventBus, logger, event);
     }
   }
 }
