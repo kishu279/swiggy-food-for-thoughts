@@ -1,0 +1,27 @@
+=== pnpm audit --prod ===
+No known vulnerabilities found
+=== pnpm audit ===
+No known vulnerabilities found
+=== pnpm why -r effect ws ===
+effect@3.22.5
+└─┬ @prisma/config@7.10.1
+  └─┬ prisma@7.10.1
+    ├── @campus-drop/api@0.0.0 (devDependencies)
+    └─┬ @prisma/client@7.10.1
+      └── @campus-drop/api@0.0.0 (dependencies)
+
+ws@8.23.0
+├─┬ engine.io@6.6.13
+│ └─┬ socket.io@4.8.4
+│   └── @campus-drop/api@0.0.0 (dependencies)
+├─┬ engine.io-client@6.6.8
+│ └─┬ socket.io-client@4.8.4
+│   ├── @campus-drop/api@0.0.0 (devDependencies)
+│   └── @campus-drop/web@0.0.0 (dependencies)
+└─┬ socket.io-adapter@2.5.9
+  ├─┬ @socket.io/redis-adapter@8.3.0
+  │ └── @campus-drop/api@0.0.0 (dependencies)
+  └── socket.io@4.8.4 [deduped]
+
+Found 1 version of effect
+Found 1 version of ws

@@ -7,3 +7,4 @@ allowBuilds:
   prisma: false
 overrides:
   effect: 3.22.5
+  ws: 8.23.0
