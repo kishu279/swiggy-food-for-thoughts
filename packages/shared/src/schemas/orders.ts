@@ -50,9 +50,20 @@ export const DemoAuthInputSchema = z
     }
   });
 
+export const ScanTokenInputSchema = z.object({
+  token: z.string(),
+});
+
+export const PickupQrDtoSchema = z.object({
+  token: z.string().min(1),
+  expiresAt: z.string().datetime(),
+});
+
 export type DemoRole = z.infer<typeof DemoRoleSchema>;
 export type DemoAuthInput = z.infer<typeof DemoAuthInputSchema>;
 export type PickupMode = z.infer<typeof PickupModeSchema>;
 export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
 export type OrderDto = z.infer<typeof OrderDtoSchema>;
 export type ErrorBody = z.infer<typeof ErrorBodySchema>;
+export type ScanTokenInput = z.infer<typeof ScanTokenInputSchema>;
+export type PickupQrDto = z.infer<typeof PickupQrDtoSchema>;
