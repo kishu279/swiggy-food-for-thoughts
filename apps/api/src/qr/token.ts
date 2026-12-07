@@ -217,6 +217,18 @@ export async function consumePickupTokenInTx(
     input.now,
   );
 
+  const existingToken = await tx.pickupToken.findUnique({
+    where: { orderId: parsed.orderId },
+    select: { nonce: true, usedAt: true },
+  });
+  if (
+    existingToken &&
+    existingToken.nonce === parsed.nonce &&
+    existingToken.usedAt !== null
+  ) {
+    throw new DomainError("TOKEN_USED", "Pickup token already used");
+  }
+
   const order = await tx.order.findUnique({
     where: { id: parsed.orderId },
     select: { id: true, status: true },

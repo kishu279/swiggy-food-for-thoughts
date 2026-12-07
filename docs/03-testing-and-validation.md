@@ -56,13 +56,19 @@ Rules:
 - `T-RT-03` joining a room the user may not access is rejected
 - `T-RT-04` `group.updated` fans out on second member join and dispatch
 
-**QR (P5)**
+**QR & Pickup (P5)**
 - `T-QR-01` valid scan → 200 and `PICKED_UP`
 - `T-QR-02` second scan of the same token → 409 `TOKEN_USED`
 - `T-QR-03` altered payload or MAC → 400 `TOKEN_INVALID`
 - `T-QR-04` expired token (Clock advanced) → 410 `TOKEN_EXPIRED`
 - `T-QR-05` verify p95 under 100 ms over 200 runs
 - `T-QR-06` two simultaneous scans of one token → exactly one success
+- `T-QR-07` token re-issue invalidates the old token (`TOKEN_INVALID`) and the new token works
+- `T-QR-08` scan when order is no longer `READY` → 409 `ORDER_NOT_READY` and token is not burned
+- `T-QR-09` logs captured during scan do not contain the token string
+- `T-RD-01` rider arrive transitions only caller's orders, is idempotent, rejects student with `403`, and emits `order.status`
+- `T-HB-01` hub ready requires `AT_HUB`; student `/qr` enforces `READY` and ownership (`409`/`404`)
+- `T-E2E-API-01` full API happy path emits `ASSIGNED`, `AT_HUB`, `READY`, `PICKED_UP` in order and closes group
 
 **Risk (P6)**
 - `T-RK-01` `risk < T_WARN` (on-time student, low congestion) → `NO_ACTION`
