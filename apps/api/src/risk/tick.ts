@@ -1,0 +1,563 @@
+import { randomUUID } from "node:crypto";
+import {
+  CAPACITY_STATUSES,
+  type RedirectSuggestion,
+  type RiskActionType,
+} from "@campus-drop/shared";
+import type { PrismaClient } from "@prisma/client";
+import type { Logger } from "pino";
+import type { Clock } from "../clock.js";
+import type { AppConfig } from "../config.js";
+import {
+  type EventBus,
+  noopEventBus,
+  safePublishRiskRedirect,
+} from "../domain/events.js";
+import {
+  applyTransition,
+  withTransactionAndEvents,
+} from "../domain/transitions.js";
+import {
+  type CampusRedis,
+  ensureSlotCounter,
+  slotBookedKey,
+} from "../redis/client.js";
+import { DEFAULT_RISK_PARAMS, type RiskParams } from "./params.js";
+import {
+  pickRedirectTargets,
+  type RedirectCandidateSlot,
+  redirectOrder,
+} from "./redirect.js";
+import { chooseAction, scoreRisk } from "./score.js";
+
+export type RiskBand = "WARN" | "REDIRECT";
+export type LatenessBucket = "<10" | "10-20" | ">20";
+
+export interface RiskDraftInput {
+  action: RiskActionType;
+  riskBand: RiskBand;
+  latenessBucket: LatenessBucket;
+  targetHubName?: string;
+}
+
+export interface RiskMessageDrafter {
+  draft(input: RiskDraftInput): Promise<RedirectSuggestion>;
+}
+
+export function templateSuggestion(input: RiskDraftInput): RedirectSuggestion {
+  const tone: "neutral" | "urgent" =
+    input.riskBand === "REDIRECT" ? "urgent" : "neutral";
+  switch (input.action) {
+    case "MOVE_TO_NEAREST_HUB":
+      return {
+        message: `Your order was redirected to ${input.targetHubName ?? "a nearby hub"} for faster pickup.`,
+        tone,
+      };
+    case "NOTIFY_GROUP_MEMBER":
+      return {
+        message:
+          "A group order at this hub is nearing its pickup window; check if you can help coordinate pickup.",
+        tone: "neutral",
+      };
+    case "EXTEND_HOLD":
+      return {
+        message:
+          "Your pickup hold window has been extended. Please pick up your order soon.",
+        tone,
+      };
+    case "NO_ACTION":
+      return {
+        message: "Order pickup window is active.",
+        tone: "neutral",
+      };
+  }
+}
+
+export const templateDrafter: RiskMessageDrafter = {
+  async draft(input) {
+    return templateSuggestion(input);
+  },
+};
+
+export interface RiskTickResult {
+  skipped: boolean;
+  failedCount: number;
+  warnedCount: number;
+  redirectedCount: number;
+}
+
+const RISK_LOCK_KEY = "risk:tick:lock";
+const RELEASE_LOCK_LUA = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+else
+  return 0
+end
+`;
+
+function toLatenessBucket(minutes: number): LatenessBucket {
+  if (minutes < 10) return "<10";
+  if (minutes <= 20) return "10-20";
+  return ">20";
+}
+
+async function acquireRiskLock(
+  redis: CampusRedis,
+  token: string,
+  ttlMs: number,
+  logger: Logger,
+): Promise<boolean> {
+  try {
+    const res = await redis.set(RISK_LOCK_KEY, token, "PX", ttlMs, "NX");
+    return res === "OK";
+  } catch (err) {
+    logger.warn({ err }, "Failed to acquire risk tick Redis lock");
+    return false;
+  }
+}
+
+async function releaseRiskLock(
+  redis: CampusRedis,
+  token: string,
+  logger: Logger,
+): Promise<void> {
+  try {
+    await redis.eval(RELEASE_LOCK_LUA, 1, RISK_LOCK_KEY, token);
+  } catch (err) {
+    logger.warn({ err }, "Failed to release risk tick Redis lock");
+  }
+}
+
+export async function runRiskTick(
+  deps: {
+    prisma: PrismaClient;
+    redis: CampusRedis;
+    config: AppConfig;
+    clock: Clock;
+    logger: Logger;
+    eventBus?: EventBus;
+    drafter?: RiskMessageDrafter;
+    params?: RiskParams;
+  },
+  overrideNow?: Date,
+): Promise<RiskTickResult> {
+  const now = overrideNow ?? deps.clock.now();
+  const params = deps.params ?? DEFAULT_RISK_PARAMS;
+  const drafter = deps.drafter ?? templateDrafter;
+  const eventBus = deps.eventBus ?? noopEventBus;
+  const lockToken = randomUUID();
+  const lockTtlMs = Math.max(5000, deps.config.RISK_JOB_INTERVAL_MS);
+
+  const locked = await acquireRiskLock(
+    deps.redis,
+    lockToken,
+    lockTtlMs,
+    deps.logger,
+  );
+  if (!locked) {
+    return {
+      skipped: true,
+      failedCount: 0,
+      warnedCount: 0,
+      redirectedCount: 0,
+    };
+  }
+
+  let failedCount = 0;
+  let warnedCount = 0;
+  let redirectedCount = 0;
+
+  try {
+    // Pass 1: READY orders past holdUntil -> FAILED_PICKUP
+    const expiredReady = await deps.prisma.order.findMany({
+      where: {
+        status: "READY",
+        holdUntil: { lt: now },
+      },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, status: true },
+    });
+
+    for (const ord of expiredReady) {
+      try {
+        await withTransactionAndEvents(
+          {
+            prisma: deps.prisma,
+            logger: deps.logger,
+            eventBus,
+          },
+          async (tx, afterCommit) => {
+            await applyTransition(
+              tx,
+              { id: ord.id, status: ord.status },
+              "flag_failed",
+              { now, afterCommit },
+            );
+          },
+        );
+        failedCount++;
+      } catch (err) {
+        deps.logger.warn(
+          { orderId: ord.id, err },
+          "Skipped flag_failed due to concurrent transition",
+        );
+      }
+    }
+
+    // Pass 2: Evaluate remaining READY orders
+    const readyOrders = await deps.prisma.order.findMany({
+      where: { status: "READY" },
+      orderBy: { createdAt: "asc" },
+      include: {
+        hub: true,
+        slot: true,
+        riskEvents: {
+          orderBy: { at: "desc" },
+          take: 1,
+        },
+      },
+    });
+
+    const allSlots =
+      readyOrders.length > 0
+        ? await deps.prisma.slot.findMany({
+            where: { endsAt: { gt: now } },
+            include: { hub: true },
+          })
+        : [];
+
+    const candidateSlots: RedirectCandidateSlot[] = allSlots.map((s) => ({
+      hubId: s.hubId,
+      hubName: s.hub.name,
+      lat: s.hub.lat,
+      lng: s.hub.lng,
+      slotId: s.id,
+      startsAt: s.startsAt,
+      endsAt: s.endsAt,
+      capacity: s.capacity,
+    }));
+
+    for (const order of readyOrders) {
+      const [priorOrders, priorFailedPickups] = await Promise.all([
+        deps.prisma.order.count({
+          where: {
+            studentId: order.studentId,
+            id: { not: order.id },
+            status: { in: ["PICKED_UP", "CANCELLED", "FAILED_PICKUP"] },
+          },
+        }),
+        deps.prisma.order.count({
+          where: {
+            studentId: order.studentId,
+            id: { not: order.id },
+            status: "FAILED_PICKUP",
+          },
+        }),
+      ]);
+
+      let slotBooked = 0;
+      try {
+        await ensureSlotCounter(deps.redis, deps.prisma, order.slotId);
+        const raw = await deps.redis.get(slotBookedKey(order.slotId));
+        slotBooked = Math.max(0, Number(raw ?? "0"));
+      } catch {
+        slotBooked = await deps.prisma.order.count({
+          where: {
+            slotId: order.slotId,
+            status: { in: [...CAPACITY_STATUSES] },
+          },
+        });
+      }
+
+      const { risk, factors } = scoreRisk(
+        {
+          now,
+          readyAt: order.readyAt,
+          slotStartsAt: order.slot.startsAt,
+          priorOrders,
+          priorFailedPickups,
+          slotBooked,
+          slotCapacity: order.slot.capacity,
+        },
+        params,
+      );
+
+      if (risk < params.T_WARN) {
+        continue;
+      }
+
+      const maxHoldUntil = new Date(
+        order.slot.endsAt.getTime() + deps.config.MAX_HOLD_MINUTES * 60_000,
+      );
+
+      let qualifyingGroupmateOrderId: string | null = null;
+      if (risk < params.T_REDIRECT && order.groupId) {
+        const mate = await deps.prisma.order.findFirst({
+          where: {
+            groupId: order.groupId,
+            id: { not: order.id },
+            status: "PICKED_UP",
+            groupMember: { optedIn: true },
+          },
+          orderBy: { createdAt: "asc" },
+          select: { id: true },
+        });
+        qualifyingGroupmateOrderId = mate?.id ?? null;
+      }
+
+      const redirectCandidates =
+        risk >= params.T_REDIRECT
+          ? pickRedirectTargets({
+              currentHub: {
+                id: order.hub.id,
+                lat: order.hub.lat,
+                lng: order.hub.lng,
+              },
+              candidates: candidateSlots,
+              now,
+              lookaheadMinutes: params.REDIRECT_LOOKAHEAD_MINUTES,
+            })
+          : [];
+
+      const primaryAction = chooseAction(
+        {
+          risk,
+          holdUntil: order.holdUntil,
+          maxHoldUntil,
+          qualifyingGroupmateOrderId,
+          redirectTarget: redirectCandidates[0] ?? null,
+        },
+        params,
+      );
+
+      const latestRisk = order.riskEvents[0];
+      const cooldownMs = params.RISK_COOLDOWN_MINUTES * 60_000;
+      const inCooldown = (actionType: string): boolean =>
+        latestRisk !== undefined &&
+        latestRisk.action === actionType &&
+        now.getTime() - latestRisk.at.getTime() < cooldownMs;
+
+      if (inCooldown(primaryAction.type)) {
+        continue;
+      }
+
+      const riskBand: RiskBand =
+        risk >= params.T_REDIRECT ? "REDIRECT" : "WARN";
+      const latenessBucket = toLatenessBucket(factors.latenessMinutes);
+
+      if (primaryAction.type === "MOVE_TO_NEAREST_HUB") {
+        const draft = await drafter.draft({
+          action: "MOVE_TO_NEAREST_HUB",
+          riskBand,
+          latenessBucket,
+          targetHubName: primaryAction.target.hubName,
+        });
+        const redirectResult = await redirectOrder(
+          {
+            prisma: deps.prisma,
+            redis: deps.redis,
+            config: deps.config,
+            clock: { now: () => now },
+            logger: deps.logger,
+            eventBus,
+          },
+          {
+            orderId: order.id,
+            candidates: redirectCandidates,
+            score: risk,
+            factors,
+            message: draft.message,
+          },
+        );
+
+        if (redirectResult.outcome === "REDIRECTED") {
+          redirectedCount++;
+          continue;
+        }
+        if (
+          redirectResult.outcome === "SKIPPED_STATE_CHANGED" ||
+          redirectResult.outcome === "REDIS_UNAVAILABLE"
+        ) {
+          continue;
+        }
+
+        // NO_CAPACITY fallback per Scope C
+        const fallbackAction = chooseAction(
+          {
+            risk,
+            holdUntil: order.holdUntil,
+            maxHoldUntil,
+            qualifyingGroupmateOrderId: null,
+            redirectTarget: null,
+          },
+          params,
+        );
+        if (inCooldown(fallbackAction.type)) {
+          continue;
+        }
+        if (fallbackAction.type === "EXTEND_HOLD") {
+          const nextHold = new Date(
+            Math.min(
+              maxHoldUntil.getTime(),
+              order.holdUntil.getTime() + fallbackAction.minutes * 60_000,
+            ),
+          );
+          const fbDraft = await drafter.draft({
+            action: "EXTEND_HOLD",
+            riskBand,
+            latenessBucket,
+          });
+          const updated = await deps.prisma.$transaction(async (tx) => {
+            const cas = await tx.order.updateMany({
+              where: { id: order.id, status: "READY" },
+              data: { holdUntil: nextHold },
+            });
+            if (cas.count === 0) return false;
+            await tx.riskEvent.create({
+              data: {
+                id: `re-${randomUUID()}`,
+                orderId: order.id,
+                score: risk,
+                factors,
+                action: "EXTEND_HOLD",
+                at: now,
+              },
+            });
+            return true;
+          });
+          if (updated) {
+            warnedCount++;
+            await safePublishRiskRedirect(eventBus, deps.logger, {
+              orderId: order.id,
+              action: "EXTEND_HOLD",
+              message: fbDraft.message,
+            });
+          }
+        } else {
+          await deps.prisma.riskEvent.create({
+            data: {
+              id: `re-${randomUUID()}`,
+              orderId: order.id,
+              score: risk,
+              factors,
+              action: "NO_ACTION",
+              at: now,
+            },
+          });
+        }
+        continue;
+      }
+
+      if (primaryAction.type === "EXTEND_HOLD") {
+        const nextHold = new Date(
+          Math.min(
+            maxHoldUntil.getTime(),
+            order.holdUntil.getTime() + primaryAction.minutes * 60_000,
+          ),
+        );
+        const draft = await drafter.draft({
+          action: "EXTEND_HOLD",
+          riskBand,
+          latenessBucket,
+        });
+        const updated = await deps.prisma.$transaction(async (tx) => {
+          const cas = await tx.order.updateMany({
+            where: { id: order.id, status: "READY" },
+            data: { holdUntil: nextHold },
+          });
+          if (cas.count === 0) return false;
+          await tx.riskEvent.create({
+            data: {
+              id: `re-${randomUUID()}`,
+              orderId: order.id,
+              score: risk,
+              factors,
+              action: "EXTEND_HOLD",
+              at: now,
+            },
+          });
+          return true;
+        });
+        if (updated) {
+          warnedCount++;
+          await safePublishRiskRedirect(eventBus, deps.logger, {
+            orderId: order.id,
+            action: "EXTEND_HOLD",
+            message: draft.message,
+          });
+        }
+        continue;
+      }
+
+      if (primaryAction.type === "NOTIFY_GROUP_MEMBER") {
+        const draft = await drafter.draft({
+          action: "NOTIFY_GROUP_MEMBER",
+          riskBand,
+          latenessBucket,
+        });
+        await deps.prisma.riskEvent.create({
+          data: {
+            id: `re-${randomUUID()}`,
+            orderId: order.id,
+            score: risk,
+            factors,
+            action: "NOTIFY_GROUP_MEMBER",
+            at: now,
+          },
+        });
+        warnedCount++;
+        await safePublishRiskRedirect(eventBus, deps.logger, {
+          orderId: primaryAction.orderId,
+          action: "NOTIFY_GROUP_MEMBER",
+          message: draft.message,
+        });
+        continue;
+      }
+
+      // NO_ACTION at >= T_REDIRECT when no capacity and already at hold cap
+      await deps.prisma.riskEvent.create({
+        data: {
+          id: `re-${randomUUID()}`,
+          orderId: order.id,
+          score: risk,
+          factors,
+          action: "NO_ACTION",
+          at: now,
+        },
+      });
+    }
+
+    await deps.redis
+      .set("risk:lastrun", now.toISOString())
+      .catch(() => undefined);
+
+    return {
+      skipped: false,
+      failedCount,
+      warnedCount,
+      redirectedCount,
+    };
+  } finally {
+    await releaseRiskLock(deps.redis, lockToken, deps.logger);
+  }
+}
+
+export function startRiskInterval(deps: {
+  prisma: PrismaClient;
+  redis: CampusRedis;
+  config: AppConfig;
+  clock: Clock;
+  logger: Logger;
+  eventBus?: EventBus;
+  drafter?: RiskMessageDrafter;
+}): () => void {
+  const timer = setInterval(() => {
+    void runRiskTick(deps).catch((err: unknown) => {
+      deps.logger.error({ err }, "Unhandled error in risk tick interval");
+    });
+  }, deps.config.RISK_JOB_INTERVAL_MS);
+
+  return () => {
+    clearInterval(timer);
+  };
+}

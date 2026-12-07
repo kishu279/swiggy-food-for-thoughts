@@ -12,6 +12,7 @@ import {
   type RealtimeHandle,
 } from "./realtime/socket.js";
 import { createRedisClient } from "./redis/client.js";
+import { startRiskInterval } from "./risk/tick.js";
 import { createSwiggyAdapter } from "./swiggy/index.js";
 
 export { createApp, type AppDeps } from "./app.js";
@@ -50,7 +51,7 @@ if (config.NODE_ENV !== "test") {
   await redis.connect();
   const reconciled = await reconcileSlotCounters(redis, prisma);
   logger.info({ slots: reconciled }, "Reconciled Redis slot counters");
-  const { httpServer } = await createAppWithRealtime({
+  const { httpServer, realtime } = await createAppWithRealtime({
     config,
     prisma,
     redis,
@@ -58,6 +59,24 @@ if (config.NODE_ENV !== "test") {
     clock: systemClock,
     logger,
   });
+
+  const stopRiskInterval = startRiskInterval({
+    prisma,
+    redis,
+    config,
+    clock: systemClock,
+    logger,
+    eventBus: realtime.eventBus,
+  });
+
+  const shutdown = () => {
+    stopRiskInterval();
+    void realtime.close().finally(() => {
+      httpServer.close();
+    });
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
 
   httpServer.listen(config.PORT, () => {
     logger.info({ port: config.PORT }, "Campus Drop API listening");
