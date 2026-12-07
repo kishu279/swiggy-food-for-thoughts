@@ -1,0 +1,63 @@
+=== process.env ===
+apps/api/src/config.ts:46:export const config: AppConfig = parseConfig(process.env);
+apps/api/test/qr.test.ts:22:  process.env.TEST_DATABASE_URL ||
+apps/api/test/qr.test.ts:24:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/qr.test.ts:293:    const evidenceOut = process.env.EVIDENCE_OUT?.trim();
+apps/api/test/orders.test.ts:14:  process.env.TEST_DATABASE_URL ||
+apps/api/test/orders.test.ts:16:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/realtime.test.ts:24:  process.env.TEST_DATABASE_URL ||
+apps/api/test/realtime.test.ts:26:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/realtime.test.ts:343:      const evidenceOut = process.env.EVIDENCE_OUT?.trim();
+apps/api/test/global-setup.ts:16:  const testDbUrl = process.env.TEST_DATABASE_URL || DEFAULT_TEST_DB_URL;
+apps/api/test/global-setup.ts:17:  process.env.TEST_DATABASE_URL = testDbUrl;
+apps/api/test/global-setup.ts:27:  const devRedisUrl = process.env.REDIS_URL || "redis://localhost:6379";
+apps/api/test/global-setup.ts:28:  const testRedisUrl = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/global-setup.ts:40:  process.env.TEST_REDIS_URL = testRedisUrl;
+apps/api/test/global-setup.ts:85:    env: { ...process.env, DATABASE_URL: testDbUrl },
+apps/api/test/slots.test.ts:15:  process.env.TEST_DATABASE_URL ||
+apps/api/test/slots.test.ts:17:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/pickup.test.ts:19:  process.env.TEST_DATABASE_URL ||
+apps/api/test/pickup.test.ts:21:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/groups.test.ts:14:  process.env.TEST_DATABASE_URL ||
+apps/api/test/groups.test.ts:16:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/rider.test.ts:19:  process.env.TEST_DATABASE_URL ||
+apps/api/test/rider.test.ts:21:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+=== console.log ===
+=== status = writes in apps/api/src ===
+apps/api/src/domain/transitions.ts:51:  const status = deriveGroupStatus(statuses);
+apps/api/src/domain/orders.ts:164:          group.status === "FORMING"
+apps/api/src/domain/rider.ts:92:      (o) => o.status === "ASSIGNED" || o.status === "REDIRECTED",
+=== QR_SECRET ===
+apps/api/src/http/routes.ts:306:          secret: deps.config.QR_SECRET,
+apps/api/src/domain/hub.ts:51:        secret: deps.config.QR_SECRET,
+apps/api/src/domain/hub.ts:82:        secret: deps.config.QR_SECRET,
+apps/api/src/config.ts:17:  QR_SECRET: z.string().min(32, "QR_SECRET must be at least 32 characters"),
+apps/api/test/qr.test.ts:35:    QR_SECRET: "test-qr-secret-at-least-32-characters-long",
+apps/api/test/qr.test.ts:280:        config.QR_SECRET,
+apps/api/test/qr.test.ts:335:        secret: config.QR_SECRET,
+apps/api/test/orders.test.ts:27:    QR_SECRET: "test-qr-secret-at-least-32-characters-long",
+apps/api/test/realtime.test.ts:37:    QR_SECRET: "test-qr-secret-at-least-32-characters-long",
+apps/api/test/slots.test.ts:28:    QR_SECRET: "test-qr-secret-at-least-32-characters-long",
+apps/api/test/pickup.test.ts:32:    QR_SECRET: "test-qr-secret-at-least-32-characters-long",
+apps/api/test/groups.test.ts:27:    QR_SECRET: "test-qr-secret-at-least-32-characters-long",
+apps/api/test/rider.test.ts:32:    QR_SECRET: "test-qr-secret-at-least-32-characters-long",
+=== timingSafeEqual ===
+1:import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+2-import { DomainError, type OrderStatus } from "@campus-drop/shared";
+3-import type { Prisma, PrismaClient } from "@prisma/client";
+4-
+--
+59-    throw new DomainError("TOKEN_INVALID", "Invalid pickup token");
+60-  }
+61-
+62:  // Check lengths before timingSafeEqual (which throws on unequal lengths)
+63-  if (providedMac.length !== expectedMac.length) {
+64-    throw new DomainError("TOKEN_INVALID", "Invalid pickup token");
+65-  }
+66:  if (!timingSafeEqual(providedMac, expectedMac)) {
+67-    throw new DomainError("TOKEN_INVALID", "Invalid pickup token");
+68-  }
+69-
+=== randomBytes ===
+apps/api/src/qr/token.ts:1:import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+apps/api/src/qr/token.ts:126:  const nonce = randomBytes(16).toString("hex");

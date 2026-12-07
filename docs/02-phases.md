@@ -21,7 +21,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 | P2 | Orders and pickup points (F1) | ☑ | ☑ |
 | P3 | Delivery window (F3) | ☑ | ☑ |
 | P4 | Groups and live tracking (F2) | ☑ | ☑ |
-| P5 | Rider, hub, QR pickup | ☐ | ☐ |
+| P5 | Rider, hub, QR pickup | ☑ | ☑ |
 | P6 | Failure prevention and redirect (F4) | ☐ | ☐ |
 | P7 | Feedback and metrics | ☐ | ☐ |
 | P8 | Simulation and impact model | ☐ | ☐ |
