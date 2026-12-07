@@ -12,6 +12,7 @@ import {
   type RealtimeHandle,
 } from "./realtime/socket.js";
 import { createRedisClient } from "./redis/client.js";
+import { createLlmDrafter } from "./risk/llm.js";
 import { startRiskInterval } from "./risk/tick.js";
 import { createSwiggyAdapter } from "./swiggy/index.js";
 
@@ -60,6 +61,7 @@ if (config.NODE_ENV !== "test") {
     logger,
   });
 
+  const drafter = createLlmDrafter({ config, logger });
   const stopRiskInterval = startRiskInterval({
     prisma,
     redis,
@@ -67,6 +69,7 @@ if (config.NODE_ENV !== "test") {
     clock: systemClock,
     logger,
     eventBus: realtime.eventBus,
+    drafter,
   });
 
   const shutdown = () => {

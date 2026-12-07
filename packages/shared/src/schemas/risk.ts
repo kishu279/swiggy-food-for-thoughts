@@ -1,7 +1,14 @@
 import { z } from "zod";
 
 export const RedirectSuggestionSchema = z.object({
-  message: z.string().min(1).max(160),
+  message: z
+    .string()
+    .min(1)
+    .max(160)
+    .refine(
+      (v) => !/https?:\/\/|www\./i.test(v),
+      "Message must not contain URLs",
+    ),
   tone: z.enum(["neutral", "urgent"]),
 });
 
