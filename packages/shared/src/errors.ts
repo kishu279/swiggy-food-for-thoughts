@@ -15,6 +15,7 @@ export type ErrorCode =
   | "TOKEN_USED"
   | "TOKEN_EXPIRED"
   | "TOKEN_INVALID"
+  | "ORDER_NOT_READY"
   | "SWIGGY_REJECTED"
   | "SWIGGY_UNAVAILABLE"
   | "SWIGGY_TIMEOUT"
