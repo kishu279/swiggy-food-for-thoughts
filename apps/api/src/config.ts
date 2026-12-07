@@ -51,6 +51,10 @@ const EnvSchema = z
     AI_API_KEY: z.string().default(""),
     AI_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
     RISK_JOB_INTERVAL_MS: z.coerce.number().int().positive().default(30000),
+    DEMO_CONTROLS: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
   })
   .superRefine((data, ctx) => {
     if (data.AI_REDIRECT_ENABLED) {

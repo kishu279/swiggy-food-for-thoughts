@@ -1,7 +1,7 @@
 import { createServer, type Server as HttpServer } from "node:http";
 import type { Express } from "express";
 import { createApp, type AppDeps } from "./app.js";
-import { systemClock } from "./clock.js";
+import { OffsetClock, systemClock } from "./clock.js";
 import { config } from "./config.js";
 import { prisma } from "./db/client.js";
 import { type EventBus, noopEventBus } from "./domain/events.js";
@@ -52,21 +52,23 @@ if (config.NODE_ENV !== "test") {
   await redis.connect();
   const reconciled = await reconcileSlotCounters(redis, prisma);
   logger.info({ slots: reconciled }, "Reconciled Redis slot counters");
+  const clock = new OffsetClock(systemClock);
+  const drafter = createLlmDrafter({ config, logger });
   const { httpServer, realtime } = await createAppWithRealtime({
     config,
     prisma,
     redis,
     swiggy,
-    clock: systemClock,
+    clock,
     logger,
+    drafter,
   });
 
-  const drafter = createLlmDrafter({ config, logger });
   const stopRiskInterval = startRiskInterval({
     prisma,
     redis,
     config,
-    clock: systemClock,
+    clock,
     logger,
     eventBus: realtime.eventBus,
     drafter,

@@ -78,6 +78,7 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | Method + path | Role | Purpose | Success | Errors |
 |---|---|---|---|---|
 | `POST /auth/demo` | any | Set role cookie | 204 | 400 |
+| `GET /health` | any | Health & `demoControls` flag | 200 | |
 | `GET /hubs` | student | List hubs | 200 | |
 | `GET /slots?hubId=` | student\|rider\|hub | Slots with booked and remaining capacity | 200 | 400, 404 |
 | `POST /orders` | student | Create order (hub, slot, pickupMode) | 201 | 409 `SLOT_FULL`, 400 |
@@ -95,6 +96,8 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | `POST /hub/scan` | hub | Verify token and `READY → PICKED_UP` | 200 | 409 `TOKEN_USED`, 410 `TOKEN_EXPIRED`, 400 `TOKEN_INVALID` |
 | `POST /feedback` | student | Rate pickup | 201 | 409 |
 | `GET /metrics/summary` | any | Aggregated counts | 200 | |
+| `POST /demo/clock/advance` | hub | Advance `OffsetClock` (`DEMO_CONTROLS=true`) | 200 | 400, 403, 404 |
+| `POST /demo/risk/tick` | hub | Trigger `runRiskTick` (`DEMO_CONTROLS=true`) | 200 | 403, 404 |
 
 All request and response bodies are zod schemas exported from `packages/shared`.
 Error body is always `{ code: string, message: string }` (never a stack trace; unknown routes return 404 `NOT_FOUND`).
@@ -197,9 +200,12 @@ Selection is rule-based on `READY` orders: `risk < T_WARN` → `NO_ACTION`; `T_W
 | `MAX_HOLD_MINUTES` | Max minutes past `slot.endsAt` for `EXTEND_HOLD` | `30` |
 | `SWIGGY_ADAPTER` | `mock` or `mcp` | `mock` |
 | `AI_REDIRECT_ENABLED` | LLM drafting flag | `false` |
-| `ANTHROPIC_API_KEY` | Only if AI flag on | |
+| `AI_BASE_URL` | OpenAI-compatible base URL | `https://...` |
+| `AI_MODEL` | LLM model identifier | `gpt-4o-mini` |
+| `AI_API_KEY` | Only if AI flag on | |
 | `AI_TIMEOUT_MS` | LLM call timeout | `2000` |
 | `RISK_JOB_INTERVAL_MS` | Scorer cadence | `30000` |
+| `DEMO_CONTROLS` | Enable `/demo/*` routes | `false` |
 
 ## 10. Non-functional targets (verify, do not assume)
 

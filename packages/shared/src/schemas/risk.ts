@@ -39,7 +39,18 @@ export const RedirectDtoSchema = z.object({
   at: z.string().datetime(),
 });
 
+export const DemoClockAdvanceInputSchema = z.object({
+  minutes: z.number().int().min(1).max(240),
+});
+
+export const HealthDtoSchema = z.object({
+  ok: z.literal(true),
+  demoControls: z.boolean(),
+});
+
 export type RedirectSuggestion = z.infer<typeof RedirectSuggestionSchema>;
 export type RiskActionType = z.infer<typeof RiskActionTypeSchema>;
 export type RiskEventDto = z.infer<typeof RiskEventDtoSchema>;
 export type RedirectDto = z.infer<typeof RedirectDtoSchema>;
+export type DemoClockAdvanceInput = z.infer<typeof DemoClockAdvanceInputSchema>;
+export type HealthDto = z.infer<typeof HealthDtoSchema>;

@@ -1,8 +1,10 @@
 import {
   AssignSlotInputSchema,
   CreateOrderInputSchema,
+  DemoClockAdvanceInputSchema,
   DomainError,
   GetSlotsQuerySchema,
+  HealthDtoSchema,
   HubDtoSchema,
   JoinGroupInputSchema,
   PickupQrDtoSchema,
@@ -11,7 +13,7 @@ import {
 import type { PrismaClient } from "@prisma/client";
 import { Router, type NextFunction, type Response } from "express";
 import type { Logger } from "pino";
-import type { Clock } from "../clock.js";
+import { type Clock, OffsetClock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import { assignSlotBatch } from "../dispatch/batch.js";
 import type { EventBus } from "../domain/events.js";
@@ -31,6 +33,7 @@ import {
 import { listSlotsForHub } from "../domain/slots.js";
 import { getPickupTokenForOrder } from "../qr/token.js";
 import type { CampusRedis } from "../redis/client.js";
+import { type RiskMessageDrafter, runRiskTick } from "../risk/tick.js";
 import type { SwiggyPort } from "../swiggy/port.js";
 import {
   createDemoAuthHandler,
@@ -46,10 +49,20 @@ export interface RouterDeps {
   clock: Clock;
   logger: Logger;
   eventBus?: EventBus;
+  drafter?: RiskMessageDrafter;
 }
 
 export function createApiRouter(deps: RouterDeps): Router {
   const router = Router();
+
+  router.get("/health", (_req, res) => {
+    res.status(200).json(
+      HealthDtoSchema.parse({
+        ok: true,
+        demoControls: deps.config.DEMO_CONTROLS,
+      }),
+    );
+  });
 
   router.post("/auth/demo", createDemoAuthHandler(deps.config));
 
@@ -371,6 +384,49 @@ export function createApiRouter(deps: RouterDeps): Router {
       }
     },
   );
+
+  if (deps.config.DEMO_CONTROLS) {
+    router.post(
+      "/demo/clock/advance",
+      requireRole(deps.config, "hub"),
+      (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+        try {
+          const input = DemoClockAdvanceInputSchema.parse(req.body);
+          if (!(deps.clock instanceof OffsetClock)) {
+            throw new DomainError(
+              "NOT_SUPPORTED",
+              "Server clock does not support offset advancement",
+            );
+          }
+          const now = deps.clock.advanceMinutes(input.minutes);
+          res.status(200).json({ now: now.toISOString() });
+        } catch (err) {
+          next(err);
+        }
+      },
+    );
+
+    router.post(
+      "/demo/risk/tick",
+      requireRole(deps.config, "hub"),
+      async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+        try {
+          const result = await runRiskTick({
+            prisma: deps.prisma,
+            redis: deps.redis,
+            config: deps.config,
+            clock: deps.clock,
+            logger: deps.logger,
+            ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+            ...(deps.drafter ? { drafter: deps.drafter } : {}),
+          });
+          res.status(200).json(result);
+        } catch (err) {
+          next(err);
+        }
+      },
+    );
+  }
 
   return router;
 }
