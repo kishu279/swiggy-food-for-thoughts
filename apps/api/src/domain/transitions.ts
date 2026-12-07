@@ -11,6 +11,7 @@ import {
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
 import { AfterCommitQueue, type EventBus, noopEventBus } from "./events.js";
+import { recordMetric } from "./metrics.js";
 
 export interface TransitionHooks {
   now: Date;
@@ -87,13 +88,11 @@ export async function applyTransition(
 
   const metricType = METRIC_BY_EVENT[event];
   if (metricType !== undefined) {
-    await tx.metricEvent.create({
-      data: {
-        id: `me-${order.id}-${event}-${hooks.now.getTime()}`,
-        type: metricType,
-        orderId: order.id,
-        at: hooks.now,
-      },
+    await recordMetric(tx, {
+      type: metricType,
+      orderId: order.id,
+      dedupeKey: `${metricType}:${order.id}`,
+      at: hooks.now,
     });
   }
 

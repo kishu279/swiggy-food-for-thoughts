@@ -9,6 +9,7 @@ import {
   type EventBus,
   noopEventBus,
 } from "../domain/events.js";
+import { recordMetric } from "../domain/metrics.js";
 import { applyTransition, syncGroupStatusInTx } from "../domain/transitions.js";
 import {
   bookSlotCapacity,
@@ -294,13 +295,10 @@ export async function redirectOrder(
         },
         "Failed to release source slot counter after redirect",
       );
-      await deps.prisma.metricEvent.create({
-        data: {
-          id: `me-rel-fail-${randomUUID()}`,
-          type: "counter_release_failed",
-          orderId: input.orderId,
-          at: now,
-        },
+      await recordMetric(deps.prisma, {
+        type: "counter_release_failed",
+        orderId: input.orderId,
+        at: now,
       });
     }
 

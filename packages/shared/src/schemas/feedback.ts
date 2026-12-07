@@ -1,13 +1,6 @@
 import { z } from "zod";
 
-export const CreateFeedbackSchema = z.object({
-  orderId: z.string().min(1),
-  rating: z.number().int().min(1).max(5),
-  tag: z.string().max(64).optional(),
-  note: z.string().max(500).optional(),
-});
-
-export const MetricEventTypeSchema = z.enum([
+export const METRIC_TYPES = [
   "order_created",
   "slot_booked",
   "pickup_success",
@@ -15,7 +8,19 @@ export const MetricEventTypeSchema = z.enum([
   "redirect_saved",
   "rider_wait_seconds",
   "door_equivalent_stop",
-]);
+  "order_cancelled",
+  "counter_compensation_failed",
+  "counter_release_failed",
+] as const;
+
+export const MetricEventTypeSchema = z.enum(METRIC_TYPES);
+
+export const CreateFeedbackSchema = z.object({
+  orderId: z.string().min(1),
+  rating: z.number().int().min(1).max(5),
+  tag: z.string().max(64).optional(),
+  note: z.string().max(500).optional(),
+});
 
 export const MetricsSummarySchema = z.object({
   ordersCreated: z.number().int().nonnegative(),

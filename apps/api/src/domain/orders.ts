@@ -23,6 +23,7 @@ import {
   safePublishOrderStatus,
   type EventBus,
 } from "./events.js";
+import { recordMetric } from "./metrics.js";
 import { applyTransition, syncGroupStatusInTx } from "./transitions.js";
 
 export interface OrderServiceDeps {
@@ -151,13 +152,11 @@ export async function createOrder(
           },
         });
 
-        await tx.metricEvent.create({
-          data: {
-            id: `me-${orderId}-confirm-${now.getTime()}`,
-            type: "order_created",
-            orderId,
-            at: now,
-          },
+        await recordMetric(tx, {
+          type: "order_created",
+          orderId,
+          dedupeKey: `order_created:${orderId}`,
+          at: now,
         });
 
         const snapshot =
@@ -197,15 +196,10 @@ export async function createOrder(
         { slotId: slot.id, orderId, err: compErr },
         "Slot counter compensation failed",
       );
-      await deps.prisma.metricEvent
-        .create({
-          data: {
-            id: `me-comp-fail-${orderId}-${at.getTime()}`,
-            type: "counter_compensation_failed",
-            at,
-          },
-        })
-        .catch(() => undefined);
+      await recordMetric(deps.prisma, {
+        type: "counter_compensation_failed",
+        at,
+      }).catch(() => undefined);
     }
     throw err;
   }
@@ -232,13 +226,11 @@ export async function cancelOrder(
       { now },
     );
 
-    await tx.metricEvent.create({
-      data: {
-        id: `me-${existing.id}-cancel-${now.getTime()}`,
-        type: "order_cancelled",
-        orderId: existing.id,
-        at: now,
-      },
+    await recordMetric(tx, {
+      type: "order_cancelled",
+      orderId: existing.id,
+      dedupeKey: `order_cancelled:${existing.id}`,
+      at: now,
     });
 
     const row = await tx.order.findUniqueOrThrow({

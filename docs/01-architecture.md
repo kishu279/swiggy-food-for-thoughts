@@ -43,15 +43,15 @@ campus-drop/
 | `Hub` | id, campusId, name, lat, lng, capacityPerSlot | Gate, hostel lobby, library |
 | `Slot` | id, hubId, startsAt, endsAt, capacity | Capacity is the hard cap for F3 |
 | `Order` | id, studentId, hubId, slotId, groupId?, riderId?, pickupMode, status, swiggyOrderRef, holdUntil, createdAt, readyAt?, pickedUpAt? | `status` only changes via `transition()`; `holdUntil` defaults to `slot.endsAt + HOLD_MINUTES` |
-| `Group` | id, hubId, slotId, status | Unique on `(hubId, slotId)`; `status`: `FORMING\|ASSIGNED\|AT_HUB\|CLOSED` |
+| `Group` | id, hubId, slotId, status, firstAtHubAt? | Unique on `(hubId, slotId)`; `status`: `FORMING\|ASSIGNED\|AT_HUB\|CLOSED` |
 | `GroupMember` | groupId, orderId, optedIn | Unique on `orderId`; `optedIn` boolean default `false` |
 | `PickupToken` | id, orderId, nonce, expiresAt, usedAt? | Unique on `orderId`; single use |
 | `RiskEvent` | id, orderId, score, factors(json), action, at | Audit trail for F4 |
 | `Redirect` | id, orderId, fromHubId, fromSlotId, toHubId, toSlotId, action, at | Redirect audit trail and target assignment |
-| `Feedback` | id, orderId, rating(1-5), tag?, note? | One per order |
-| `MetricEvent` | id, type, orderId?, valueNum?, at | Feeds the impact model |
+| `Feedback` | id, orderId, rating(1-5), tag?, note?, at | One per order |
+| `MetricEvent` | id, type, orderId?, valueNum?, dedupeKey?, at | Feeds the impact model; written only via `domain/metrics.ts` `recordMetric` |
 
-Indexes required: `Order(slotId)`, `Order(groupId)`, `Order(status, slotId)`, `PickupToken(orderId)`, `MetricEvent(type, at)`.
+Indexes required: `Order(slotId)`, `Order(groupId)`, `Order(status, slotId)`, `PickupToken(orderId)`, `Feedback(at)`, `MetricEvent(type, at)`, `MetricEvent(dedupeKey)` (unique).
 
 ## 3. Order state machine (single source of truth)
 
