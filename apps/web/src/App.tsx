@@ -16,10 +16,12 @@ import {
   type PickupQrDto,
   type RiderGroupSummaryDto,
   type SlotDto,
+  advanceDemoClock,
   arriveRiderGroup,
   createOrder,
   demoLogin,
   fetchGroup,
+  fetchHealth,
   fetchHubOrders,
   fetchHubs,
   fetchOrder,
@@ -30,6 +32,7 @@ import {
   joinGroupTracking,
   markHubOrderReady,
   scanHubToken,
+  triggerDemoRiskTick,
 } from "./lib/api.js";
 import {
   createCampusSocket,
@@ -418,7 +421,21 @@ function OrderTrackingPage() {
 
     const unsubOrder = subscribeOrderStatus(socket, (payload) => {
       if (payload.orderId === id) {
-        setOrder((prev) => (prev ? { ...prev, status: payload.status } : prev));
+        if (payload.status === "REDIRECTED") {
+          void fetchOrder(id)
+            .then(async (freshOrder) => {
+              setOrder(freshOrder);
+              if (freshOrder.groupId) {
+                const freshGroup = await fetchGroup(freshOrder.groupId);
+                setGroup(freshGroup);
+              }
+            })
+            .catch(() => undefined);
+        } else {
+          setOrder((prev) =>
+            prev ? { ...prev, status: payload.status } : prev,
+          );
+        }
       }
     });
 
@@ -501,7 +518,7 @@ function OrderTrackingPage() {
         {order.status === "PICKED_UP" ? (
           <div className="success">Picked up</div>
         ) : null}
-        {lastRedirect ? <div className="error">{lastRedirect}</div> : null}
+        {lastRedirect ? <div className="notice">{lastRedirect}</div> : null}
       </section>
 
       {order.status === "READY" && qr ? (
@@ -640,6 +657,8 @@ function HubPage() {
   const [orders, setOrders] = useState<OrderDto[]>([]);
   const [tokenInput, setTokenInput] = useState("");
   const [loading, setLoading] = useState(true);
+  const [demoControls, setDemoControls] = useState(false);
+  const [demoStatus, setDemoStatus] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -650,10 +669,11 @@ function HubPage() {
 
   useEffect(() => {
     let active = true;
-    void fetchHubOrders()
-      .then((loaded) => {
+    void Promise.all([fetchHubOrders(), fetchHealth()])
+      .then(([loaded, health]) => {
         if (active) {
           setOrders(loaded);
+          setDemoControls(health.demoControls);
         }
       })
       .catch((err: unknown) => {
@@ -670,6 +690,31 @@ function HubPage() {
       active = false;
     };
   }, []);
+
+  async function handleAdvanceClock() {
+    setError(null);
+    setDemoStatus(null);
+    try {
+      const res = await advanceDemoClock(10);
+      setDemoStatus(`Clock advanced to ${res.now}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to advance clock");
+    }
+  }
+
+  async function handleRunRiskTick() {
+    setError(null);
+    setDemoStatus(null);
+    try {
+      const res = await triggerDemoRiskTick();
+      setDemoStatus(
+        `Risk tick: redirected=${res.redirectedCount}, warned=${res.warnedCount}, failed=${res.failedCount}`,
+      );
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to run risk tick");
+    }
+  }
 
   async function handleMarkReady(orderId: string) {
     setError(null);
@@ -732,11 +777,11 @@ function HubPage() {
       </section>
 
       <section className="card stack">
-        <h2>Hub Orders (AT_HUB / READY)</h2>
+        <h2>Hub Orders (REDIRECTED / AT_HUB / READY)</h2>
         {loading ? (
           <p className="muted">Loading hub orders...</p>
         ) : orders.length === 0 ? (
-          <p className="muted">No AT_HUB or READY orders right now.</p>
+          <p className="muted">No REDIRECTED, AT_HUB, or READY orders.</p>
         ) : (
           <ul className="list">
             {orders.map((order) => (
@@ -756,6 +801,8 @@ function HubPage() {
                   >
                     Mark ready
                   </button>
+                ) : order.status === "REDIRECTED" ? (
+                  <span className="badge">Awaiting rider arrival</span>
                 ) : (
                   <span className="badge">Awaiting pickup</span>
                 )}
@@ -764,6 +811,29 @@ function HubPage() {
           </ul>
         )}
       </section>
+
+      {demoControls ? (
+        <section className="card stack">
+          <h2>Demo Controls</h2>
+          {demoStatus ? <div className="notice">{demoStatus}</div> : null}
+          <div className="row">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void handleAdvanceClock()}
+            >
+              Advance 10 min
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void handleRunRiskTick()}
+            >
+              Run risk tick
+            </button>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
