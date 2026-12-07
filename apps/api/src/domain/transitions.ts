@@ -8,10 +8,13 @@ import {
   type OrderStatus,
   type StatefulOrder,
 } from "@campus-drop/shared";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Logger } from "pino";
+import { AfterCommitQueue, type EventBus, noopEventBus } from "./events.js";
 
 export interface TransitionHooks {
   now: Date;
+  afterCommit?: AfterCommitQueue;
 }
 
 export interface GroupSnapshot {
@@ -104,7 +107,7 @@ export async function applyTransition(
     groupUpdate = await syncGroupStatusInTx(tx, orderRow.groupId);
   }
 
-  return {
+  const outcome: TransitionOutcome = {
     orderId: order.id,
     hubId: orderRow.hubId,
     groupId: orderRow.groupId,
@@ -112,4 +115,45 @@ export async function applyTransition(
     at: hooks.now,
     ...(groupUpdate ? { groupUpdate } : {}),
   };
+
+  if (hooks.afterCommit) {
+    hooks.afterCommit.enqueueOrderStatus({
+      orderId: outcome.orderId,
+      hubId: outcome.hubId,
+      groupId: outcome.groupId,
+      status: outcome.status,
+      at: outcome.at,
+    });
+    if (outcome.groupUpdate) {
+      hooks.afterCommit.enqueueGroupUpdated(outcome.groupUpdate);
+    }
+  }
+
+  return outcome;
+}
+
+export async function withTransactionAndEvents<T>(
+  deps: {
+    prisma: PrismaClient;
+    eventBus?: EventBus;
+    logger: Logger;
+  },
+  fn: (
+    tx: Prisma.TransactionClient,
+    afterCommit: AfterCommitQueue,
+  ) => Promise<T>,
+  caller?: {
+    tx: Prisma.TransactionClient;
+    afterCommit?: AfterCommitQueue;
+  },
+): Promise<T> {
+  if (caller) {
+    const queue = caller.afterCommit ?? new AfterCommitQueue();
+    return fn(caller.tx, queue);
+  }
+
+  const queue = new AfterCommitQueue();
+  const result = await deps.prisma.$transaction((tx) => fn(tx, queue));
+  await queue.flush(deps.eventBus ?? noopEventBus, deps.logger);
+  return result;
 }

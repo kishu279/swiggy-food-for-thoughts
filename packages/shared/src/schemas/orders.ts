@@ -34,9 +34,29 @@ export const ErrorBodySchema = z.object({
 
 export const DemoRoleSchema = z.enum(["student", "rider", "hub"]);
 
-export const DemoAuthInputSchema = z.object({
-  role: DemoRoleSchema,
-  studentId: z.string().min(1).optional(),
+export const DemoAuthInputSchema = z
+  .object({
+    role: DemoRoleSchema,
+    studentId: z.string().min(1).optional(),
+    riderId: z.string().min(1).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === "rider" && !data.riderId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["riderId"],
+        message: "riderId is required when role is rider",
+      });
+    }
+  });
+
+export const ScanTokenInputSchema = z.object({
+  token: z.string(),
+});
+
+export const PickupQrDtoSchema = z.object({
+  token: z.string().min(1),
+  expiresAt: z.string().datetime(),
 });
 
 export type DemoRole = z.infer<typeof DemoRoleSchema>;
@@ -45,3 +65,5 @@ export type PickupMode = z.infer<typeof PickupModeSchema>;
 export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
 export type OrderDto = z.infer<typeof OrderDtoSchema>;
 export type ErrorBody = z.infer<typeof ErrorBodySchema>;
+export type ScanTokenInput = z.infer<typeof ScanTokenInputSchema>;
+export type PickupQrDto = z.infer<typeof PickupQrDtoSchema>;

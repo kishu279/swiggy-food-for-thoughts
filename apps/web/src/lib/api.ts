@@ -45,6 +45,21 @@ export interface GroupDto {
   optedInCount?: number;
 }
 
+export interface PickupQrDto {
+  token: string;
+  expiresAt: string;
+}
+
+export interface RiderGroupSummaryDto {
+  id: string;
+  hubId: string;
+  slotId: string;
+  status: GroupStatus;
+  memberCount: number;
+  riderOrderCount: number;
+  pendingArrivalCount: number;
+}
+
 export class ApiClientError extends Error {
   constructor(
     public readonly status: number,
@@ -82,13 +97,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function demoLogin(
   role: DemoRole,
-  studentId?: string,
+  options?: { studentId?: string; riderId?: string },
 ): Promise<void> {
+  const payload =
+    role === "student"
+      ? { role, studentId: options?.studentId ?? "stu-1" }
+      : role === "rider"
+        ? { role, riderId: options?.riderId ?? "rider-1" }
+        : { role };
   await request<null>("/auth/demo", {
     method: "POST",
-    body: JSON.stringify(
-      role === "student" ? { role, studentId: studentId ?? "stu-1" } : { role },
-    ),
+    body: JSON.stringify(payload),
   });
 }
 
@@ -133,5 +152,39 @@ export async function joinGroupTracking(
   return request<GroupDto>(`/groups/${encodeURIComponent(groupId)}/join`, {
     method: "POST",
     body: JSON.stringify({ orderId }),
+  });
+}
+
+export async function fetchOrderQr(orderId: string): Promise<PickupQrDto> {
+  return request<PickupQrDto>(`/orders/${encodeURIComponent(orderId)}/qr`);
+}
+
+export async function fetchRiderGroups(): Promise<RiderGroupSummaryDto[]> {
+  return request<RiderGroupSummaryDto[]>("/rider/groups");
+}
+
+export async function arriveRiderGroup(
+  groupId: string,
+): Promise<{ transitioned: number }> {
+  return request<{ transitioned: number }>(
+    `/rider/groups/${encodeURIComponent(groupId)}/arrive`,
+    { method: "POST" },
+  );
+}
+
+export async function fetchHubOrders(): Promise<OrderDto[]> {
+  return request<OrderDto[]>("/hub/orders");
+}
+
+export async function markHubOrderReady(orderId: string): Promise<OrderDto> {
+  return request<OrderDto>(`/hub/orders/${encodeURIComponent(orderId)}/ready`, {
+    method: "POST",
+  });
+}
+
+export async function scanHubToken(token: string): Promise<OrderDto> {
+  return request<OrderDto>("/hub/scan", {
+    method: "POST",
+    body: JSON.stringify({ token }),
   });
 }

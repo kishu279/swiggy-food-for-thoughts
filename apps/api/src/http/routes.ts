@@ -5,6 +5,8 @@ import {
   GetSlotsQuerySchema,
   HubDtoSchema,
   JoinGroupInputSchema,
+  PickupQrDtoSchema,
+  ScanTokenInputSchema,
 } from "@campus-drop/shared";
 import type { PrismaClient } from "@prisma/client";
 import { Router, type NextFunction, type Response } from "express";
@@ -15,12 +17,19 @@ import { assignSlotBatch } from "../dispatch/batch.js";
 import type { EventBus } from "../domain/events.js";
 import { getGroupForSession, joinGroup } from "../domain/groups.js";
 import {
+  listHubOrders,
+  markOrderReady,
+  scanPickupToken,
+} from "../domain/hub.js";
+import { arriveAtHubForGroup, listGroupsForRider } from "../domain/rider.js";
+import {
   cancelOrder,
   createOrder,
   getOrderForSession,
   listOrdersForStudent,
 } from "../domain/orders.js";
 import { listSlotsForHub } from "../domain/slots.js";
+import { getPickupTokenForOrder } from "../qr/token.js";
 import type { CampusRedis } from "../redis/client.js";
 import type { SwiggyPort } from "../swiggy/port.js";
 import {
@@ -232,6 +241,131 @@ export function createApiRouter(deps: RouterDeps): Router {
           input.riderId,
         );
         res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/rider/groups",
+    requireRole(deps.config, "rider"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const riderId = req.session?.riderId;
+        if (!riderId) {
+          throw new DomainError("UNAUTHENTICATED", "Rider session required");
+        }
+        const groups = await listGroupsForRider(deps.prisma, riderId);
+        res.status(200).json(groups);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/rider/groups/:id/arrive",
+    requireRole(deps.config, "rider"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const riderId = req.session?.riderId;
+        if (!riderId) {
+          throw new DomainError("UNAUTHENTICATED", "Rider session required");
+        }
+        const groupId = String(req.params.id ?? "");
+        const result = await arriveAtHubForGroup(
+          {
+            prisma: deps.prisma,
+            clock: deps.clock,
+            logger: deps.logger,
+            ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+          },
+          { groupId, riderId },
+        );
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/orders/:id/qr",
+    requireRole(deps.config, "student"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const studentId = req.session?.studentId;
+        if (!studentId) {
+          throw new DomainError("UNAUTHENTICATED", "Student session required");
+        }
+        const orderId = String(req.params.id ?? "");
+        const qr = await getPickupTokenForOrder(deps.prisma, {
+          orderId,
+          studentId,
+          secret: deps.config.QR_SECRET,
+          now: deps.clock.now(),
+        });
+        res.status(200).json(PickupQrDtoSchema.parse(qr));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/hub/orders",
+    requireRole(deps.config, "hub"),
+    async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const orders = await listHubOrders(deps.prisma);
+        res.status(200).json(orders);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/hub/orders/:id/ready",
+    requireRole(deps.config, "hub"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const orderId = String(req.params.id ?? "");
+        const order = await markOrderReady(
+          {
+            prisma: deps.prisma,
+            config: deps.config,
+            clock: deps.clock,
+            logger: deps.logger,
+            ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+          },
+          orderId,
+        );
+        res.status(200).json(order);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/hub/scan",
+    requireRole(deps.config, "hub"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const input = ScanTokenInputSchema.parse(req.body);
+        const order = await scanPickupToken(
+          {
+            prisma: deps.prisma,
+            config: deps.config,
+            clock: deps.clock,
+            logger: deps.logger,
+            ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+          },
+          input.token,
+        );
+        res.status(200).json(order);
       } catch (err) {
         next(err);
       }

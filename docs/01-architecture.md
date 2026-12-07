@@ -86,10 +86,12 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | `GET /orders/:id` | student | Order detail | 200 | 404 |
 | `POST /groups/:id/join` | student | Join/confirm group membership | 200 | 404, 409 |
 | `GET /groups/:id` | student | Group state and members count | 200 | 404 |
-| `POST /rider/groups/:id/arrive` | rider | `ASSIGNED → AT_HUB` for all in group | 200 | 409 |
+| `GET /rider/groups` | rider | List groups with caller's orders | 200 | |
+| `POST /rider/groups/:id/arrive` | rider | `ASSIGNED → AT_HUB` for caller's orders in group | 200 | 404 |
 | `POST /dispatch/slots/:slotId/assign` | hub | Assign `riderId` and `CONFIRMED → ASSIGNED` for slot | 200 | 400, 403, 404 |
-| `POST /hub/orders/:id/ready` | hub | `AT_HUB → READY`, issues QR token | 200 | 409 |
-| `GET /orders/:id/qr` | student | Current token payload for QR render | 200 | 404, 410 |
+| `GET /hub/orders` | hub | List `AT_HUB` and `READY` orders | 200 | |
+| `POST /hub/orders/:id/ready` | hub | `AT_HUB → READY`, issues QR token | 200 | 404, 409 |
+| `GET /orders/:id/qr` | student | Current token payload for QR render | 200 | 404, 409 `ORDER_NOT_READY`, 410 `TOKEN_EXPIRED` |
 | `POST /hub/scan` | hub | Verify token and `READY → PICKED_UP` | 200 | 409 `TOKEN_USED`, 410 `TOKEN_EXPIRED`, 400 `TOKEN_INVALID` |
 | `POST /feedback` | student | Rate pickup | 201 | 409 |
 | `GET /metrics/summary` | any | Aggregated counts | 200 | |
@@ -103,7 +105,7 @@ Error body is always `{ code: string, message: string }` (never a stack trace; u
 | `UNAUTHENTICATED` | 401 |
 | `FORBIDDEN` | 403 |
 | `HUB_NOT_FOUND`, `SLOT_NOT_FOUND`, `ORDER_NOT_FOUND`, `NOT_FOUND` | 404 |
-| `ILLEGAL_TRANSITION`, `SLOT_FULL`, `TOKEN_USED`, `CONFLICT` | 409 |
+| `ILLEGAL_TRANSITION`, `SLOT_FULL`, `TOKEN_USED`, `ORDER_NOT_READY`, `CONFLICT` | 409 |
 | `TOKEN_EXPIRED` | 410 |
 | `SWIGGY_REJECTED` | 422 |
 | `NOT_SUPPORTED` | 501 |
