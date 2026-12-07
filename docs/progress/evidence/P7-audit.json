@@ -1,0 +1,63 @@
+{
+  "advisories": {
+    "1248071": {
+      "findings": [
+        {
+          "version": "3.20.0",
+          "paths": [
+            "apps__api>@prisma/client>prisma>@prisma/config>effect",
+            "apps__api>prisma>@prisma/config>effect"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1248071,
+      "title": "Effect: ReDoS in Schema.TemplateLiteral compiled regex",
+      "module_name": "effect",
+      "vulnerable_versions": "<=3.22.0",
+      "patched_versions": ">=3.22.1",
+      "severity": "high",
+      "cwe": "CWE-1333",
+      "github_advisory_id": "GHSA-7589-6fvf-x4pw",
+      "url": "https://github.com/advisories/GHSA-7589-6fvf-x4pw"
+    },
+    "1251030": {
+      "findings": [
+        {
+          "version": "8.21.3",
+          "paths": [
+            "apps__api>socket.io-client>engine.io-client>ws",
+            "apps__web>socket.io-client>engine.io-client>ws"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251030,
+      "title": "ws: Memory exhaustion DoS via unbounded automatic pong responses",
+      "module_name": "ws",
+      "vulnerable_versions": ">=8.0.0 <8.23.0",
+      "patched_versions": ">=8.23.0",
+      "severity": "high",
+      "cwe": "CWE-400, CWE-770",
+      "github_advisory_id": "GHSA-37g9-w4hg-h9qr",
+      "url": "https://github.com/advisories/GHSA-37g9-w4hg-h9qr"
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 2,
+      "critical": 0
+    },
+    "dependencies": 299,
+    "devDependencies": 211,
+    "optionalDependencies": 69,
+    "totalDependencies": 519
+  }
+}

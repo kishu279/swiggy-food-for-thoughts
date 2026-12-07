@@ -110,4 +110,31 @@ describe("checkPins", () => {
     expect(res.violations).toHaveLength(1);
     expect(res.violations[0]).toContain("redis:7-alpine");
   });
+
+  it("accepts exact pins and rejects ranges in pnpm.overrides", () => {
+    const validDir = makeTempRepo();
+    writeFileSync(
+      join(validDir, "package.json"),
+      JSON.stringify({
+        name: "tmp",
+        private: true,
+        pnpm: { overrides: { effect: "3.22.5", ws: "8.23.0" } },
+      }),
+    );
+    expect(checkPins(validDir).violations).toHaveLength(0);
+
+    const invalidDir = makeTempRepo();
+    writeFileSync(
+      join(invalidDir, "package.json"),
+      JSON.stringify({
+        name: "tmp",
+        private: true,
+        pnpm: { overrides: { effect: "^3.22.5", ws: "~8.23.0" } },
+      }),
+    );
+    const badRes = checkPins(invalidDir);
+    expect(badRes.violations).toHaveLength(2);
+    expect(badRes.violations[0]).toContain("pnpm.overrides.effect");
+    expect(badRes.violations[1]).toContain("pnpm.overrides.ws");
+  });
 });
