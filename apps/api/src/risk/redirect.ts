@@ -149,6 +149,9 @@ export async function redirectOrder(
   let sourceSlotId = "";
   try {
     const txResult = await deps.prisma.$transaction(async (tx) => {
+      // Lock Order before Group rows to match scan/transition lock order and prevent deadlocks
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${input.orderId} FOR UPDATE`;
+
       const order = await tx.order.findUnique({
         where: { id: input.orderId },
         select: {
