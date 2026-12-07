@@ -1,3 +1,10 @@
+import {
+  FEEDBACK_TAGS,
+  METRIC_TYPES,
+  type FeedbackDto,
+  type FeedbackTag,
+  type MetricsSummary,
+} from "@campus-drop/shared";
 import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import {
@@ -9,6 +16,7 @@ import {
   useParams,
 } from "react-router";
 import {
+  ApiClientError,
   type DemoRole,
   type GroupDto,
   type HubDto,
@@ -24,6 +32,7 @@ import {
   fetchHealth,
   fetchHubOrders,
   fetchHubs,
+  fetchMetricsSummary,
   fetchOrder,
   fetchOrderQr,
   fetchOrders,
@@ -32,6 +41,7 @@ import {
   joinGroupTracking,
   markHubOrderReady,
   scanHubToken,
+  submitOrderFeedback,
   triggerDemoRiskTick,
 } from "./lib/api.js";
 import {
@@ -326,6 +336,13 @@ function OrderTrackingPage() {
   const [connected, setConnected] = useState(false);
   const [optedIn, setOptedIn] = useState(false);
   const [lastRedirect, setLastRedirect] = useState<string | null>(null);
+  const [rating, setRating] = useState<number>(5);
+  const [tag, setTag] = useState<FeedbackTag | "">("");
+  const [note, setNote] = useState("");
+  const [feedbackSubmitted, setFeedbackSubmitted] =
+    useState<FeedbackDto | null>(null);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -480,6 +497,34 @@ function OrderTrackingPage() {
     }
   }
 
+  async function handleSubmitFeedback(e: FormEvent) {
+    e.preventDefault();
+    if (!order) {
+      return;
+    }
+    setFeedbackError(null);
+    setSubmittingFeedback(true);
+    try {
+      const saved = await submitOrderFeedback({
+        orderId: order.id,
+        rating,
+        ...(tag !== "" ? { tag } : {}),
+        ...(note.length > 0 ? { note } : {}),
+      });
+      setFeedbackSubmitted(saved);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setFeedbackError(`${err.code}: ${err.message}`);
+      } else {
+        setFeedbackError(
+          err instanceof Error ? err.message : "Failed to submit feedback",
+        );
+      }
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  }
+
   if (error) {
     return (
       <section className="card">
@@ -520,6 +565,79 @@ function OrderTrackingPage() {
         ) : null}
         {lastRedirect ? <div className="notice">{lastRedirect}</div> : null}
       </section>
+
+      {order.status === "PICKED_UP" ? (
+        <section className="card stack">
+          <h2>Rate Pickup Experience</h2>
+          {feedbackError ? <div className="error">{feedbackError}</div> : null}
+          {feedbackSubmitted ? (
+            <div className="stack">
+              <div className="success">
+                Thank you for your feedback! Rating: {feedbackSubmitted.rating}
+                /5
+                {feedbackSubmitted.tag ? ` • ${feedbackSubmitted.tag}` : ""}
+              </div>
+              {feedbackSubmitted.note ? (
+                <p className="muted">Note: {feedbackSubmitted.note}</p>
+              ) : null}
+            </div>
+          ) : (
+            <form
+              className="stack"
+              onSubmit={(e) => void handleSubmitFeedback(e)}
+            >
+              <div className="field">
+                <label>Rating (1–5)</label>
+                <div className="row">
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`rating-btn${rating === value ? " selected" : ""}`}
+                      onClick={() => setRating(value)}
+                    >
+                      {value}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="feedbackTag">Tag (optional)</label>
+                <select
+                  id="feedbackTag"
+                  value={tag}
+                  onChange={(e) => setTag(e.target.value as FeedbackTag | "")}
+                >
+                  <option value="">None</option>
+                  {FEEDBACK_TAGS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="feedbackNote">
+                  Note (optional, {note.length}/280)
+                </label>
+                <textarea
+                  id="feedbackNote"
+                  rows={3}
+                  maxLength={280}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Share quick feedback on handoff or timing..."
+                />
+              </div>
+              <div className="row">
+                <button type="submit" disabled={submittingFeedback}>
+                  {submittingFeedback ? "Submitting..." : "Submit feedback"}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      ) : null}
 
       {order.status === "READY" && qr ? (
         <section className="card stack">
@@ -838,6 +956,186 @@ function HubPage() {
   );
 }
 
+function MetricsPage() {
+  const [fromInput, setFromInput] = useState("");
+  const [toInput, setToInput] = useState("");
+  const [summary, setSummary] = useState<MetricsSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadSummary(fromVal: string, toVal: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const query: { from?: string; to?: string } = {};
+      if (fromVal.trim()) {
+        query.from = new Date(fromVal.trim()).toISOString();
+      }
+      if (toVal.trim()) {
+        query.to = new Date(toVal.trim()).toISOString();
+      }
+      const data = await fetchMetricsSummary(query);
+      setSummary(data);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(`${err.code}: ${err.message}`);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to load metrics");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadSummary("", "");
+  }, []);
+
+  function handleFilterSubmit(e: FormEvent) {
+    e.preventDefault();
+    void loadSummary(fromInput, toInput);
+  }
+
+  return (
+    <div className="stack">
+      <section className="card stack">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <h1>Metrics Summary</h1>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => void loadSummary(fromInput, toInput)}
+          >
+            Refresh
+          </button>
+        </div>
+        <form className="row" onSubmit={handleFilterSubmit}>
+          <div className="field">
+            <label htmlFor="metricsFrom">From (ISO or YYYY-MM-DDTHH:MM)</label>
+            <input
+              id="metricsFrom"
+              value={fromInput}
+              onChange={(e) => setFromInput(e.target.value)}
+              placeholder="2026-12-06T00:00:00.000Z"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="metricsTo">To (ISO or YYYY-MM-DDTHH:MM)</label>
+            <input
+              id="metricsTo"
+              value={toInput}
+              onChange={(e) => setToInput(e.target.value)}
+              placeholder="2026-12-07T23:59:59.000Z"
+            />
+          </div>
+          <button type="submit">Apply filter</button>
+        </form>
+        {error ? <div className="error">{error}</div> : null}
+      </section>
+
+      {loading ? (
+        <section className="card">
+          <p className="muted">Loading metrics summary...</p>
+        </section>
+      ) : summary ? (
+        <>
+          <section className="card stack">
+            <h2>Core Aggregates</h2>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Pickup Success Rate</td>
+                  <td>
+                    {summary.pickupSuccessRate === null
+                      ? "N/A"
+                      : `${(summary.pickupSuccessRate * 100).toFixed(1)}%`}
+                  </td>
+                </tr>
+                <tr>
+                  <td>Redirects Saved</td>
+                  <td>{summary.redirectSaved}</td>
+                </tr>
+                <tr>
+                  <td>Average Rider Wait (s)</td>
+                  <td>
+                    {summary.avgRiderWaitSeconds === null
+                      ? "N/A"
+                      : summary.avgRiderWaitSeconds.toFixed(2)}
+                  </td>
+                </tr>
+                <tr>
+                  <td>Door Equivalent Stops</td>
+                  <td>{summary.doorEquivalentStops}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section className="card stack">
+            <h2>Event Counts</h2>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Event Type</th>
+                  <th>Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                {METRIC_TYPES.map((metricType) => (
+                  <tr key={metricType}>
+                    <td>{metricType}</td>
+                    <td>{summary.counts[metricType]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <section className="card stack">
+            <h2>Feedback Summary</h2>
+            <p className="muted">
+              Count: <strong>{summary.feedback.count}</strong> • Average:{" "}
+              <strong>
+                {summary.feedback.average === null
+                  ? "N/A"
+                  : summary.feedback.average.toFixed(2)}
+              </strong>
+            </p>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(["1", "2", "3", "4", "5"] as const).map((star) => (
+                  <tr key={star}>
+                    <td>Rating {star}</td>
+                    <td>{summary.feedback.byRating[star]}</td>
+                  </tr>
+                ))}
+                {FEEDBACK_TAGS.map((feedbackTag) => (
+                  <tr key={feedbackTag}>
+                    <td>Tag: {feedbackTag}</td>
+                    <td>{summary.feedback.byTag[feedbackTag]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -851,6 +1149,7 @@ export function App() {
             <Link to="/orders">Orders</Link>
             <Link to="/rider">Rider</Link>
             <Link to="/hub">Hub</Link>
+            <Link to="/metrics">Metrics</Link>
           </nav>
         </header>
         <Routes>
@@ -859,6 +1158,7 @@ export function App() {
           <Route path="/orders/:id" element={<OrderTrackingPage />} />
           <Route path="/rider" element={<RiderPage />} />
           <Route path="/hub" element={<HubPage />} />
+          <Route path="/metrics" element={<MetricsPage />} />
         </Routes>
       </div>
     </BrowserRouter>
