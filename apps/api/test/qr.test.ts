@@ -311,7 +311,7 @@ describe("QR Pickup Tokens & Scan Security", () => {
   });
 
   it("T-QR-06 two simultaneous scans -> exactly one 200 and one 409 TOKEN_USED", async () => {
-    const { token, hubCookie } = await createReadyOrder();
+    const { orderId, token, hubCookie } = await createReadyOrder();
 
     const [r1, r2] = await Promise.all([
       request(app).post("/hub/scan").set("Cookie", hubCookie).send({ token }),
@@ -322,6 +322,21 @@ describe("QR Pickup Tokens & Scan Security", () => {
     expect(statuses).toEqual([200, 409]);
     const failed = r1.status === 409 ? r1 : r2;
     expect(failed.body.code).toBe("TOKEN_USED");
+
+    const tokenRow = await prisma.pickupToken.findUniqueOrThrow({
+      where: { orderId },
+    });
+    expect(tokenRow.usedAt).not.toBeNull();
+
+    const orderRow = await prisma.order.findUniqueOrThrow({
+      where: { id: orderId },
+    });
+    expect(orderRow.status).toBe("PICKED_UP");
+
+    const pickupMetrics = await prisma.metricEvent.findMany({
+      where: { orderId, type: "pickup_success" },
+    });
+    expect(pickupMetrics).toHaveLength(1);
   });
 
   it("T-QR-07 token re-issue invalidates old token and new token works", async () => {
