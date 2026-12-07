@@ -63,3 +63,29 @@ export async function safePublishGroupUpdated(
     );
   }
 }
+
+export class AfterCommitQueue {
+  private readonly orderEvents: OrderStatusEvent[] = [];
+  private readonly groupEvents = new Map<string, GroupUpdatedEvent>();
+
+  enqueueOrderStatus(event: OrderStatusEvent): void {
+    this.orderEvents.push(event);
+  }
+
+  enqueueGroupUpdated(event: GroupUpdatedEvent): void {
+    this.groupEvents.set(event.groupId, event);
+  }
+
+  async flush(eventBus: EventBus, logger: Logger): Promise<void> {
+    const orders = this.orderEvents.splice(0, this.orderEvents.length);
+    const groups = Array.from(this.groupEvents.values());
+    this.groupEvents.clear();
+
+    for (const event of orders) {
+      await safePublishOrderStatus(eventBus, logger, event);
+    }
+    for (const event of groups) {
+      await safePublishGroupUpdated(eventBus, logger, event);
+    }
+  }
+}
