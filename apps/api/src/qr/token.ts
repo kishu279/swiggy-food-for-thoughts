@@ -217,10 +217,15 @@ export async function consumePickupTokenInTx(
     input.now,
   );
 
-  const existingToken = await tx.pickupToken.findUnique({
-    where: { orderId: parsed.orderId },
-    select: { nonce: true, usedAt: true },
-  });
+  const tokenRows = await tx.$queryRaw<
+    Array<{ nonce: string; usedAt: Date | null }>
+  >`
+    SELECT "nonce", "usedAt"
+    FROM "PickupToken"
+    WHERE "orderId" = ${parsed.orderId}
+    FOR UPDATE
+  `;
+  const existingToken = tokenRows[0];
   if (
     existingToken &&
     existingToken.nonce === parsed.nonce &&
