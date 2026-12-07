@@ -1,0 +1,23 @@
+# P7 Step 0c — Pre-P7 MetricEvent Writer Audit
+
+## Existing `MetricEvent` Writers in `apps/`
+
+| type | file:line | when it fires | dedupe |
+|---|---|---|---|
+| `order_created` | `apps/api/src/domain/orders.ts:154` | Inside `createOrder` DB transaction after inserting `Order` (`status = CONFIRMED`) | Primary key `id = me-${orderId}-confirm-${now.getTime()}` only (no `dedupeKey` column yet) |
+| `counter_compensation_failed` | `apps/api/src/domain/orders.ts:200` | In `createOrder` catch block when rollback `decrSlotCounter` throws | None beyond `id = me-comp-fail-${orderId}-${at.getTime()}` |
+| `order_cancelled` | `apps/api/src/domain/orders.ts:235` | Inside `cancelOrder` DB transaction after `applyTransition("cancel")` | Primary key `id = me-${existing.id}-cancel-${now.getTime()}` only |
+| `order_created` (`confirm`), `pickup_success` (`pickup`), `failed_pickup` (`flag_failed`) | `apps/api/src/domain/transitions.ts:90` | Inside `applyTransition` via `METRIC_BY_EVENT` lookup | Primary key `id = me-${order.id}-${event}-${hooks.now.getTime()}` only |
+| `counter_release_failed` | `apps/api/src/risk/redirect.ts:297` | Outside `redirectOrder` transaction when source-slot `decrSlotCounter` fails | None beyond `id = me-rel-fail-${randomUUID()}` |
+
+## Distinct `MetricEvent.type` Values Exercised by Current Test Suite
+
+1. `order_created` — `orders.test.ts`, `slots.test.ts`, `groups.test.ts`, `rider.test.ts`, `pickup.test.ts`, `qr.test.ts`, `realtime.test.ts`, `risk.test.ts`, `redirect.test.ts`, `demo.test.ts`
+2. `order_cancelled` — `slots.test.ts`, `groups.test.ts`
+3. `pickup_success` — `pickup.test.ts`, `qr.test.ts`, `redirect.test.ts`
+4. `failed_pickup` — `risk.test.ts`, `redirect.test.ts`
+5. `counter_compensation_failed` — `slots.test.ts` (`T-CC-07`)
+
+Notes:
+- `counter_release_failed` exists in `apps/api/src/risk/redirect.ts:297` error handling but is not triggered by any pre-P7 test.
+- `order_cancelled` was already emitted in `apps/api/src/domain/orders.ts:238` even though it was missing from `MetricEventTypeSchema` in `packages/shared/src/schemas/feedback.ts`. Both `order_cancelled`, `counter_compensation_failed`, and `counter_release_failed` must be included in `METRIC_TYPES` in P7.
