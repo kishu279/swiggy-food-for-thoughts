@@ -5,3 +5,6 @@ allowBuilds:
   "@prisma/engines": false
   esbuild: false
   prisma: false
+overrides:
+  effect: 3.22.5
+  ws: 8.23.0

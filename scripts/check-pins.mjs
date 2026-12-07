@@ -125,6 +125,34 @@ export function checkPins(rootDir = process.cwd()) {
     }
   }
 
+  const workspacePath = join(root, "pnpm-workspace.yaml");
+  if (existsSync(workspacePath)) {
+    const lines = readFileSync(workspacePath, "utf8").split(/\r?\n/);
+    let inOverrides = false;
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i] ?? "";
+      if (/^overrides:\s*$/.test(line)) {
+        inOverrides = true;
+        continue;
+      }
+      if (inOverrides && /^\S/.test(line)) {
+        inOverrides = false;
+      }
+      if (!inOverrides) continue;
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const kv = trimmed.match(/^(['"]?[^:'"]+['"]?):\s*(.+)$/);
+      if (!kv) continue;
+      const pkgName = (kv[1] ?? "").replace(/^['"]|['"]$/g, "");
+      const spec = stripYamlComment(kv[2] ?? "");
+      if (!spec || BAD_RANGE_RE.test(spec)) {
+        violations.push(
+          `pnpm-workspace.yaml:${i + 1} -> overrides.${pkgName}: "${spec}"`,
+        );
+      }
+    }
+  }
+
   return {
     packagesChecked: packagePaths.length,
     workflowsChecked: workflowPaths.length,
