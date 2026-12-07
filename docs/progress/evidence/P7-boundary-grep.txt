@@ -1,0 +1,14 @@
+=== process.env outside config.ts / prisma.config.ts / test ===
+=== console.log in apps/ or packages/ ===
+=== status = writes outside domain/transitions.ts ===
+apps/web/src/App.tsx:441:        if (payload.status === "REDIRECTED") {
+apps/web/src/App.tsx:563:        {order.status === "PICKED_UP" ? (
+apps/web/src/App.tsx:569:      {order.status === "PICKED_UP" ? (
+apps/web/src/App.tsx:642:      {order.status === "READY" && qr ? (
+apps/web/src/App.tsx:915:                {order.status === "AT_HUB" ? (
+apps/web/src/App.tsx:922:                ) : order.status === "REDIRECTED" ? (
+apps/api/src/domain/orders.ts:170:          group.status === "FORMING"
+apps/api/src/domain/rider.ts:92:      (o) => o.status === "ASSIGNED" || o.status === "REDIRECTED",
+=== MetricEvent writes outside domain/metrics.ts ===
+=== package.json diff since phase/p6-risk ===
+=== swiggy/ diff since phase/p6-risk ===
