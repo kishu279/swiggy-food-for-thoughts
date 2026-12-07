@@ -136,5 +136,22 @@ describe("checkPins", () => {
     expect(badRes.violations).toHaveLength(2);
     expect(badRes.violations[0]).toContain("pnpm.overrides.effect");
     expect(badRes.violations[1]).toContain("pnpm.overrides.ws");
+
+    const wsValidDir = makeTempRepo();
+    writeFileSync(
+      join(wsValidDir, "pnpm-workspace.yaml"),
+      "packages:\n  - 'apps/*'\noverrides:\n  effect: 3.22.5\n  ws: '8.23.0'\n",
+    );
+    expect(checkPins(wsValidDir).violations).toHaveLength(0);
+
+    const wsInvalidDir = makeTempRepo();
+    writeFileSync(
+      join(wsInvalidDir, "pnpm-workspace.yaml"),
+      "packages:\n  - 'apps/*'\noverrides:\n  effect: ^3.22.5\n  ws: ~8.23.0\n",
+    );
+    const wsBadRes = checkPins(wsInvalidDir);
+    expect(wsBadRes.violations).toHaveLength(2);
+    expect(wsBadRes.violations[0]).toContain("overrides.effect");
+    expect(wsBadRes.violations[1]).toContain("overrides.ws");
   });
 });
