@@ -85,10 +85,18 @@ Rules:
 - `T-RK-11` two concurrent ticks → second skips on Redis lock
 - `T-DM-01` `DEMO_CONTROLS=false` → 404; `DEMO_CONTROLS=true` restricts to `hub` and clock advance expires QR (`410`)
 
-**Metrics (P7)**
-- `T-MT-01` after a scripted run, `pickup_success` count equals picked-up orders
-- `T-MT-02` every `FAILED_PICKUP` has a `failed_pickup` event
-- `T-MT-03` `door_equivalent_stop` count equals hub-mode orders
+**Metrics & Feedback (P7)**
+- `T-MT-01` after a scripted run of N orders (picked up, failed, redirected then picked up, cancelled), `pickup_success` count equals picked-up orders in the DB
+- `T-MT-02` every `FAILED_PICKUP` order has exactly one `failed_pickup` event
+- `T-MT-03` `door_equivalent_stop` count equals completed (`PICKED_UP`) hub-mode orders
+- `T-MT-04` exactly-once under races: two simultaneous scans produce one `pickup_success`; redirect racing pickup leaves one terminal outcome and consistent metrics; replaying writes no duplicate
+- `T-MT-05` summary correctness against hand-computed expectations, empty DB zeros/nulls, `from`/`to` filter, and 400 on invalid ranges
+- `T-MT-06` every distinct `MetricEvent.type` in a full-flow run is in `METRIC_TYPES`, and grep verifies `recordMetric` is the only writer
+- `T-MT-07` rolled-back transaction leaves zero metric rows
+- `T-MT-08` `rider_wait_seconds` written once per group from `Clock` timestamps (`firstAtHubAt` to first `READY`)
+- `T-FB-01` feedback happy path (`201`), invalid rating/note (`400`), non-owner (`404`), non-`PICKED_UP` (`409 FEEDBACK_NOT_ALLOWED`), duplicate (`409 FEEDBACK_EXISTS`)
+- `T-FB-02` 20 parallel feedback submissions for one order yield `1x 201` and `19x 409 FEEDBACK_EXISTS` (zero `500`)
+- `T-FB-03` feedback `note` never appears in captured logs or `/metrics/summary`
 
 **Simulation (P8)**
 - `T-SIM-01` same seed → byte-identical output

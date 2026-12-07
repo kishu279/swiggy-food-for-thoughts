@@ -97,15 +97,15 @@ The script reads the JSON block below (keep it in sync with the table above) and
 
 ## 6. Metric definitions (what P7 must emit)
 
-| Event | Emitted when | Used for |
-|---|---|---|
-| `order_created` | Order reaches `CONFIRMED` | `N` |
-| `slot_booked` | Booking succeeds | Capacity and congestion |
-| `pickup_success` | `READY → PICKED_UP` | Success rate |
-| `failed_pickup` | `READY → FAILED_PICKUP` | `f1` |
-| `redirect_saved` | Order transitions to `REDIRECTED` (from `READY` or `FAILED_PICKUP`) and later reaches `PICKED_UP` at the new hub | F4 attribution |
-| `rider_wait_seconds` | Rider arrival to first handoff | `h` sanity check |
-| `door_equivalent_stop` | One per hub-mode order | Counterfactual door minutes `H * d` |
+| Event | Emitted when | `dedupeKey` | Used for |
+|---|---|---|---|
+| `order_created` | Order reaches `CONFIRMED` | `order_created:{orderId}` | `N` |
+| `slot_booked` | Booking succeeds | `slot_booked:{orderId}` | Capacity and congestion |
+| `pickup_success` | `READY → PICKED_UP` | `pickup_success:{orderId}` | Success rate |
+| `failed_pickup` | `READY → FAILED_PICKUP` | `failed_pickup:{orderId}` | `f1` |
+| `redirect_saved` | At `PICKED_UP`, only if the order has a `Redirect` row | `redirect_saved:{orderId}` | F4 attribution |
+| `rider_wait_seconds` | Once per group: first `AT_HUB` transition to first member reaching `READY` (`valueNum` seconds) | `rider_wait:{groupId}` | `h` sanity check |
+| `door_equivalent_stop` | Once per completed (`PICKED_UP`) hub-mode order | `door_stop:{orderId}` | Counterfactual door minutes `H * d` |
 
 ## 7. Presentation checklist
 

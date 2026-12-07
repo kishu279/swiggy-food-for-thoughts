@@ -90,14 +90,15 @@ model Order {
 }
 
 model Group {
-  id      String        @id
-  hubId   String
-  slotId  String
-  status  GroupStatus   @default(FORMING)
-  hub     Hub           @relation(fields: [hubId], references: [id])
-  slot    Slot          @relation(fields: [slotId], references: [id])
-  orders  Order[]
-  members GroupMember[]
+  id           String        @id
+  hubId        String
+  slotId       String
+  status       GroupStatus   @default(FORMING)
+  firstAtHubAt DateTime?
+  hub          Hub           @relation(fields: [hubId], references: [id])
+  slot         Slot          @relation(fields: [slotId], references: [id])
+  orders       Order[]
+  members      GroupMember[]
 
   @@unique([hubId, slotId])
 }
@@ -146,21 +147,25 @@ model Redirect {
 }
 
 model Feedback {
-  id      String  @id
-  orderId String  @unique
+  id      String   @id
+  orderId String   @unique
   rating  Int
   tag     String?
   note    String?
-  order   Order   @relation(fields: [orderId], references: [id])
+  at      DateTime @default(now())
+  order   Order    @relation(fields: [orderId], references: [id])
+
+  @@index([at])
 }
 
 model MetricEvent {
-  id       String   @id
-  type     String
-  orderId  String?
-  valueNum Float?
-  at       DateTime @default(now())
-  order    Order?   @relation(fields: [orderId], references: [id])
+  id        String   @id
+  type      String
+  orderId   String?
+  valueNum  Float?
+  dedupeKey String?  @unique
+  at        DateTime @default(now())
+  order     Order?   @relation(fields: [orderId], references: [id])
 
   @@index([type, at])
 }

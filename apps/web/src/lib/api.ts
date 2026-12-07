@@ -1,4 +1,10 @@
-import type { GroupStatus, OrderStatus } from "@campus-drop/shared";
+import type {
+  CreateFeedbackInput,
+  FeedbackDto,
+  GroupStatus,
+  MetricsSummary,
+  OrderStatus,
+} from "@campus-drop/shared";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
@@ -218,4 +224,28 @@ export async function triggerDemoRiskTick(): Promise<RiskTickResultDto> {
   return request<RiskTickResultDto>("/demo/risk/tick", {
     method: "POST",
   });
+}
+
+export async function submitOrderFeedback(
+  input: CreateFeedbackInput,
+): Promise<FeedbackDto> {
+  return request<FeedbackDto>("/feedback", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchMetricsSummary(query?: {
+  from?: string;
+  to?: string;
+}): Promise<MetricsSummary> {
+  const params = new URLSearchParams();
+  if (query?.from) {
+    params.set("from", query.from);
+  }
+  if (query?.to) {
+    params.set("to", query.to);
+  }
+  const qs = params.toString();
+  return request<MetricsSummary>(`/metrics/summary${qs ? `?${qs}` : ""}`);
 }

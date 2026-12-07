@@ -43,15 +43,15 @@ campus-drop/
 | `Hub` | id, campusId, name, lat, lng, capacityPerSlot | Gate, hostel lobby, library |
 | `Slot` | id, hubId, startsAt, endsAt, capacity | Capacity is the hard cap for F3 |
 | `Order` | id, studentId, hubId, slotId, groupId?, riderId?, pickupMode, status, swiggyOrderRef, holdUntil, createdAt, readyAt?, pickedUpAt? | `status` only changes via `transition()`; `holdUntil` defaults to `slot.endsAt + HOLD_MINUTES` |
-| `Group` | id, hubId, slotId, status | Unique on `(hubId, slotId)`; `status`: `FORMING\|ASSIGNED\|AT_HUB\|CLOSED` |
+| `Group` | id, hubId, slotId, status, firstAtHubAt? | Unique on `(hubId, slotId)`; `status`: `FORMING\|ASSIGNED\|AT_HUB\|CLOSED` |
 | `GroupMember` | groupId, orderId, optedIn | Unique on `orderId`; `optedIn` boolean default `false` |
 | `PickupToken` | id, orderId, nonce, expiresAt, usedAt? | Unique on `orderId`; single use |
 | `RiskEvent` | id, orderId, score, factors(json), action, at | Audit trail for F4 |
 | `Redirect` | id, orderId, fromHubId, fromSlotId, toHubId, toSlotId, action, at | Redirect audit trail and target assignment |
-| `Feedback` | id, orderId, rating(1-5), tag?, note? | One per order |
-| `MetricEvent` | id, type, orderId?, valueNum?, at | Feeds the impact model |
+| `Feedback` | id, orderId, rating(1-5), tag?, note?, at | One per order |
+| `MetricEvent` | id, type, orderId?, valueNum?, dedupeKey?, at | Feeds the impact model; written only via `domain/metrics.ts` `recordMetric` |
 
-Indexes required: `Order(slotId)`, `Order(groupId)`, `Order(status, slotId)`, `PickupToken(orderId)`, `MetricEvent(type, at)`.
+Indexes required: `Order(slotId)`, `Order(groupId)`, `Order(status, slotId)`, `PickupToken(orderId)`, `Feedback(at)`, `MetricEvent(type, at)`, `MetricEvent(dedupeKey)` (unique).
 
 ## 3. Order state machine (single source of truth)
 
@@ -94,8 +94,8 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | `POST /hub/orders/:id/ready` | hub | `AT_HUB → READY`, issues QR token | 200 | 404, 409 |
 | `GET /orders/:id/qr` | student | Current token payload for QR render | 200 | 404, 409 `ORDER_NOT_READY`, 410 `TOKEN_EXPIRED` |
 | `POST /hub/scan` | hub | Verify token and `READY → PICKED_UP` | 200 | 409 `TOKEN_USED`, 410 `TOKEN_EXPIRED`, 400 `TOKEN_INVALID` |
-| `POST /feedback` | student | Rate pickup | 201 | 409 |
-| `GET /metrics/summary` | any | Aggregated counts | 200 | |
+| `POST /feedback` | student | Rate pickup | 201 | 400, 404 `ORDER_NOT_FOUND`, 409 `FEEDBACK_NOT_ALLOWED`/`FEEDBACK_EXISTS` |
+| `GET /metrics/summary` | any | Aggregated counts | 200 | 400 `VALIDATION_ERROR` |
 | `POST /demo/clock/advance` | hub | Advance `OffsetClock` (`DEMO_CONTROLS=true`) | 200 | 400, 403, 404 |
 | `POST /demo/risk/tick` | hub | Trigger `runRiskTick` (`DEMO_CONTROLS=true`) | 200 | 403, 404 |
 
@@ -108,7 +108,7 @@ Error body is always `{ code: string, message: string }` (never a stack trace; u
 | `UNAUTHENTICATED` | 401 |
 | `FORBIDDEN` | 403 |
 | `HUB_NOT_FOUND`, `SLOT_NOT_FOUND`, `ORDER_NOT_FOUND`, `NOT_FOUND` | 404 |
-| `ILLEGAL_TRANSITION`, `SLOT_FULL`, `TOKEN_USED`, `ORDER_NOT_READY`, `CONFLICT` | 409 |
+| `ILLEGAL_TRANSITION`, `SLOT_FULL`, `TOKEN_USED`, `ORDER_NOT_READY`, `FEEDBACK_NOT_ALLOWED`, `FEEDBACK_EXISTS`, `CONFLICT` | 409 |
 | `TOKEN_EXPIRED` | 410 |
 | `SWIGGY_REJECTED` | 422 |
 | `NOT_SUPPORTED` | 501 |

@@ -1,5 +1,6 @@
 import {
   AssignSlotInputSchema,
+  CreateFeedbackSchema,
   CreateOrderInputSchema,
   DemoClockAdvanceInputSchema,
   DomainError,
@@ -7,6 +8,7 @@ import {
   HealthDtoSchema,
   HubDtoSchema,
   JoinGroupInputSchema,
+  MetricsSummaryQuerySchema,
   PickupQrDtoSchema,
   ScanTokenInputSchema,
 } from "@campus-drop/shared";
@@ -17,7 +19,9 @@ import { type Clock, OffsetClock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import { assignSlotBatch } from "../dispatch/batch.js";
 import type { EventBus } from "../domain/events.js";
+import { submitFeedback } from "../domain/feedback.js";
 import { getGroupForSession, joinGroup } from "../domain/groups.js";
+import { getMetricsSummary } from "../domain/metrics.js";
 import {
   listHubOrders,
   markOrderReady,
@@ -379,6 +383,47 @@ export function createApiRouter(deps: RouterDeps): Router {
           input.token,
         );
         res.status(200).json(order);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/feedback",
+    requireRole(deps.config, "student"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const studentId = req.session?.studentId;
+        if (!studentId) {
+          throw new DomainError("UNAUTHENTICATED", "Student session required");
+        }
+        const input = CreateFeedbackSchema.parse(req.body);
+        const feedback = await submitFeedback(
+          { prisma: deps.prisma, clock: deps.clock },
+          {
+            studentId,
+            orderId: input.orderId,
+            rating: input.rating,
+            tag: input.tag,
+            note: input.note,
+          },
+        );
+        res.status(201).json(feedback);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/metrics/summary",
+    requireRole(deps.config, "student", "rider", "hub"),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const query = MetricsSummaryQuerySchema.parse(req.query);
+        const summary = await getMetricsSummary(deps.prisma, query);
+        res.status(200).json(summary);
       } catch (err) {
         next(err);
       }

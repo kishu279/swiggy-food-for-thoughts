@@ -14,6 +14,8 @@ export function createLogger(level: string): Logger {
       "*.AI_API_KEY",
       "token",
       "*.token",
+      "note",
+      "*.note",
     ],
   });
 }

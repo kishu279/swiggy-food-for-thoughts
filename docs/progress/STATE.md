@@ -1,7 +1,7 @@
 # Campus Drop — Progress State
 
-- **Current phase:** P6 complete (merged to `develop`); ready for P7 on `"go P7"`.
+- **Current phase:** P7 complete (merged to `develop`); ready for P8 on `"go P8"`.
 - **Branch:** `develop`
-- **Last commit:** P6 merge to `develop`
-- **Next task:** Wait for `"go P7"`, then cut `phase/p7-feedback-metrics` from `develop` and implement feedback endpoints, metric event aggregation, and observability queries per `docs/02-phases.md` P7.
-- **Open decisions / blockers:** None (`D-001`..`D-015` logged in `docs/decisions.md`).
+- **Last commit:** P7 merge to `develop`
+- **Next task:** Wait for `"go P8"`, then cut `phase/p8-simulation-impact` from `develop` and implement `scripts/simulate.ts`, threshold calibration, `scripts/impact.ts`, and `docs/05-impact-model.md` updates per `docs/02-phases.md` P8.
+- **Open decisions / blockers:** None (`D-001`..`D-018` logged in `docs/decisions.md`; `pnpm audit` shows 0 vulnerabilities).
