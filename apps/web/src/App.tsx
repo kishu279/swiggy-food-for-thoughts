@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import {
   BrowserRouter,
@@ -12,15 +13,23 @@ import {
   type GroupDto,
   type HubDto,
   type OrderDto,
+  type PickupQrDto,
+  type RiderGroupSummaryDto,
   type SlotDto,
+  arriveRiderGroup,
   createOrder,
   demoLogin,
   fetchGroup,
+  fetchHubOrders,
   fetchHubs,
   fetchOrder,
+  fetchOrderQr,
   fetchOrders,
+  fetchRiderGroups,
   fetchSlots,
   joinGroupTracking,
+  markHubOrderReady,
+  scanHubToken,
 } from "./lib/api.js";
 import {
   createCampusSocket,
@@ -34,6 +43,7 @@ function LoginPage() {
   const navigate = useNavigate();
   const [role, setRole] = useState<DemoRole>("student");
   const [studentId, setStudentId] = useState("stu-1");
+  const [riderId, setRiderId] = useState("rider-1");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -42,8 +52,21 @@ function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await demoLogin(role, role === "student" ? studentId.trim() : undefined);
-      void navigate("/orders");
+      await demoLogin(
+        role,
+        role === "student"
+          ? { studentId: studentId.trim() }
+          : role === "rider"
+            ? { riderId: riderId.trim() }
+            : undefined,
+      );
+      if (role === "rider") {
+        void navigate("/rider");
+      } else if (role === "hub") {
+        void navigate("/hub");
+      } else {
+        void navigate("/orders");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -55,7 +78,8 @@ function LoginPage() {
     <section className="card">
       <h1>Demo Login</h1>
       <p className="muted">
-        Sign in with a demo role to place orders and watch live group tracking.
+        Sign in with a demo role to place orders, update rider arrivals, or
+        verify hub pickups.
       </p>
       {error ? <div className="error">{error}</div> : null}
       <form className="stack" onSubmit={(e) => void handleSubmit(e)}>
@@ -80,6 +104,19 @@ function LoginPage() {
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
               placeholder="stu-1"
+              required
+            />
+          </div>
+        ) : null}
+
+        {role === "rider" ? (
+          <div className="field">
+            <label htmlFor="riderId">Rider ID</label>
+            <input
+              id="riderId"
+              value={riderId}
+              onChange={(e) => setRiderId(e.target.value)}
+              placeholder="rider-1"
               required
             />
           </div>
@@ -266,10 +303,23 @@ function OrdersPage() {
   );
 }
 
+function formatCountdown(expiresAtIso: string, nowMs: number): string {
+  const diffSec = Math.max(
+    0,
+    Math.floor((new Date(expiresAtIso).getTime() - nowMs) / 1000),
+  );
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return `${mins}m ${String(secs).padStart(2, "0")}s`;
+}
+
 function OrderTrackingPage() {
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<OrderDto | null>(null);
   const [group, setGroup] = useState<GroupDto | null>(null);
+  const [qr, setQr] = useState<PickupQrDto | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [connected, setConnected] = useState(false);
   const [optedIn, setOptedIn] = useState(false);
   const [lastRedirect, setLastRedirect] = useState<string | null>(null);
@@ -306,6 +356,47 @@ function OrderTrackingPage() {
   }, [id]);
 
   const groupId = order?.groupId ?? null;
+  const orderStatus = order?.status ?? null;
+
+  useEffect(() => {
+    if (!id || orderStatus !== "READY") {
+      setQr(null);
+      setQrDataUrl(null);
+      return;
+    }
+    let active = true;
+    void fetchOrderQr(id)
+      .then(async (loadedQr) => {
+        if (!active) {
+          return;
+        }
+        setQr(loadedQr);
+        const dataUrl = await QRCode.toDataURL(loadedQr.token, { width: 220 });
+        if (active) {
+          setQrDataUrl(dataUrl);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load QR");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, orderStatus]);
+
+  useEffect(() => {
+    if (!qr) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [qr]);
 
   useEffect(() => {
     if (!id) {
@@ -407,8 +498,32 @@ function OrderTrackingPage() {
           Hub: {order.hubId} • Slot: {order.slotId} • Swiggy:{" "}
           {order.swiggyOrderRef}
         </p>
+        {order.status === "PICKED_UP" ? (
+          <div className="success">Picked up</div>
+        ) : null}
         {lastRedirect ? <div className="error">{lastRedirect}</div> : null}
       </section>
+
+      {order.status === "READY" && qr ? (
+        <section className="card stack">
+          <h2>Pickup QR Code</h2>
+          {qrDataUrl ? (
+            <img
+              src={qrDataUrl}
+              alt={`Pickup QR for order ${order.id}`}
+              width={220}
+              height={220}
+            />
+          ) : null}
+          <p>
+            Expires in: <strong>{formatCountdown(qr.expiresAt, nowMs)}</strong>
+          </p>
+          <div className="field">
+            <label htmlFor="pickupToken">Signed Pickup Token</label>
+            <input id="pickupToken" value={qr.token} readOnly />
+          </div>
+        </section>
+      ) : null}
 
       {group ? (
         <section className="card">
@@ -436,6 +551,223 @@ function OrderTrackingPage() {
   );
 }
 
+function RiderPage() {
+  const [groups, setGroups] = useState<RiderGroupSummaryDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function reload() {
+    const loaded = await fetchRiderGroups();
+    setGroups(loaded);
+  }
+
+  useEffect(() => {
+    let active = true;
+    void fetchRiderGroups()
+      .then((loaded) => {
+        if (active) {
+          setGroups(loaded);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleArrive(groupId: string) {
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await arriveRiderGroup(groupId);
+      setMessage(
+        `Marked ${res.transitioned} order(s) AT_HUB for group ${groupId}.`,
+      );
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Arrival update failed");
+    }
+  }
+
+  return (
+    <section className="card stack">
+      <h1>Rider Groups</h1>
+      {message ? <div className="success">{message}</div> : null}
+      {error ? <div className="error">{error}</div> : null}
+      {loading ? (
+        <p className="muted">Loading assigned groups...</p>
+      ) : groups.length === 0 ? (
+        <p className="muted">No groups assigned to this rider yet.</p>
+      ) : (
+        <ul className="list">
+          {groups.map((group) => (
+            <li key={group.id} className="list-item">
+              <div>
+                <strong>{group.id}</strong>{" "}
+                <span className="badge">{group.status}</span>
+                <div className="muted">
+                  Hub {group.hubId} • Slot {group.slotId} • Your orders:{" "}
+                  {group.riderOrderCount} (pending arrival:{" "}
+                  {group.pendingArrivalCount})
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={group.pendingArrivalCount === 0}
+                onClick={() => void handleArrive(group.id)}
+              >
+                Arrived at hub
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function HubPage() {
+  const [orders, setOrders] = useState<OrderDto[]>([]);
+  const [tokenInput, setTokenInput] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [scanResult, setScanResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function reload() {
+    const loaded = await fetchHubOrders();
+    setOrders(loaded);
+  }
+
+  useEffect(() => {
+    let active = true;
+    void fetchHubOrders()
+      .then((loaded) => {
+        if (active) {
+          setOrders(loaded);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleMarkReady(orderId: string) {
+    setError(null);
+    setScanResult(null);
+    try {
+      await markHubOrderReady(orderId);
+      setScanResult(`Order ${orderId} marked READY.`);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to mark ready");
+    }
+  }
+
+  async function handleScan(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setScanResult(null);
+    try {
+      const pickedUp = await scanHubToken(tokenInput.trim());
+      setScanResult(`Picked up: ${pickedUp.id}`);
+      setTokenInput("");
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Scan failed");
+    }
+  }
+
+  const secureContextOk =
+    typeof window !== "undefined" &&
+    (window.isSecureContext ||
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1");
+
+  return (
+    <div className="stack">
+      <section className="card stack">
+        <h1>Hub Pickup Scan</h1>
+        <p className="muted">
+          Paste a student&apos;s signed pickup token below.
+          {secureContextOk
+            ? " Camera scanning is not enabled in this build (paste-token mode)."
+            : " Camera scanning requires localhost or HTTPS."}
+        </p>
+        {scanResult ? <div className="success">{scanResult}</div> : null}
+        {error ? <div className="error">{error}</div> : null}
+        <form className="stack" onSubmit={(e) => void handleScan(e)}>
+          <div className="field">
+            <label htmlFor="scanToken">Pickup Token</label>
+            <input
+              id="scanToken"
+              value={tokenInput}
+              onChange={(e) => setTokenInput(e.target.value)}
+              placeholder="Paste signed token..."
+            />
+          </div>
+          <div className="row">
+            <button type="submit">Verify &amp; Pick Up</button>
+          </div>
+        </form>
+      </section>
+
+      <section className="card stack">
+        <h2>Hub Orders (AT_HUB / READY)</h2>
+        {loading ? (
+          <p className="muted">Loading hub orders...</p>
+        ) : orders.length === 0 ? (
+          <p className="muted">No AT_HUB or READY orders right now.</p>
+        ) : (
+          <ul className="list">
+            {orders.map((order) => (
+              <li key={order.id} className="list-item">
+                <div>
+                  <strong>{order.id}</strong>{" "}
+                  <span className="badge">{order.status}</span>
+                  <div className="muted">
+                    Student {order.studentId} • Hub {order.hubId} • Slot{" "}
+                    {order.slotId}
+                  </div>
+                </div>
+                {order.status === "AT_HUB" ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleMarkReady(order.id)}
+                  >
+                    Mark ready
+                  </button>
+                ) : (
+                  <span className="badge">Awaiting pickup</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -447,12 +779,16 @@ export function App() {
           <nav className="nav">
             <Link to="/">Login</Link>
             <Link to="/orders">Orders</Link>
+            <Link to="/rider">Rider</Link>
+            <Link to="/hub">Hub</Link>
           </nav>
         </header>
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderTrackingPage />} />
+          <Route path="/rider" element={<RiderPage />} />
+          <Route path="/hub" element={<HubPage />} />
         </Routes>
       </div>
     </BrowserRouter>
