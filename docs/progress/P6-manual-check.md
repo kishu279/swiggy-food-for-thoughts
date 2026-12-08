@@ -30,9 +30,14 @@ Open `http://localhost:5173`.
 2. **Log in as Student 2 (`student-2`, or in a second browser window):**
    - Place a second order at **Main Gate Hub (`hub-gate`)** in the same slot. Both orders share a `Group`.
 3. **Dispatch & Rider Arrival at Hub A:**
-   - Log in as **Rider (`rider-1`)** on `/rider`.
-   - Click **Dispatch / Load** (or run `POST /dispatch/run` if needed) so the group is assigned to `rider-1`.
-   - Click **Arrived at hub** so both orders move from `ASSIGNED` to `AT_HUB`.
+   - Assign `rider-1` to Student 1's slot via the hub dispatch endpoint (there is no dispatch button in `/rider` or `/hub` yet; replace `<SLOT_ID>` with e.g. `hub-gate-s1`):
+     ```bash
+     curl -s -c /tmp/hub.cookies -X POST http://localhost:3000/auth/demo \
+       -H 'Content-Type: application/json' -d '{"role":"hub"}'
+     curl -s -b /tmp/hub.cookies -X POST http://localhost:3000/dispatch/slots/<SLOT_ID>/assign \
+       -H 'Content-Type: application/json' -d '{"riderId":"rider-1"}'
+     ```
+   - Log in as **Rider (`rider-1`)** on `/rider` and click **Arrived at hub** so both orders move from `ASSIGNED` to `AT_HUB`.
 4. **Hub Marks Orders Ready:**
    - Log in as **Hub (`hub-staff-1`)** on `/hub`.
    - Click **Mark ready** on both orders (`AT_HUB -> READY`).
