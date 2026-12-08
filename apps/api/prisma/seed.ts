@@ -42,7 +42,13 @@ async function main(): Promise<void> {
     create: { id: CAMPUS_ID, name: "Demo Tech Campus" },
   });
 
-  const baseDate = new Date("2026-12-06T00:00:00.000Z");
+  const now = new Date();
+  const baseDate = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  if (now.getUTCHours() >= 20) {
+    baseDate.setUTCDate(baseDate.getUTCDate() + 1);
+  }
 
   for (const hub of HUBS) {
     await prisma.hub.upsert({
