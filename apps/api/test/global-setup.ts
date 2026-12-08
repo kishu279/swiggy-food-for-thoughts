@@ -38,6 +38,12 @@ export default async function setup(): Promise<void> {
     );
   }
   process.env.TEST_REDIS_URL = testRedisUrl;
+  process.env.DATABASE_URL ||= testDbUrl;
+  process.env.REDIS_URL ||= testRedisUrl;
+  process.env.WEB_ORIGIN ||= "http://localhost:5173";
+  process.env.COOKIE_SECRET ||=
+    "test-cookie-secret-at-least-32-characters-long";
+  process.env.QR_SECRET ||= "test-qr-secret-at-least-32-characters-long";
 
   const adminUrl = new URL(testDbUrl);
   adminUrl.pathname = "/postgres";
