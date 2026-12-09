@@ -228,14 +228,12 @@ export function NewOrderPage() {
       </div>
     );
   }
-
   const canConfirm =
     !submitting &&
     Boolean(selectedHub) &&
     Boolean(selectedSlot && selectedSlot.remaining > 0) &&
     Boolean(activeRestaurant) &&
     selectedItems.length > 0;
-
   return (
     <div className="cd-stack">
       <div className="cd-stack-sm">
@@ -244,7 +242,6 @@ export function NewOrderPage() {
           Pick your campus hub, collection window, and food items.
         </p>
       </div>
-
       {slotFullWarning ? (
         <Banner tone="warning" title="Pickup window full">
           {slotFullWarning}
@@ -255,7 +252,6 @@ export function NewOrderPage() {
           {submitError}
         </Banner>
       ) : null}
-
       <HubSection
         hubs={baseData.hubs}
         selectedHubId={selectedHubId}
@@ -265,7 +261,6 @@ export function NewOrderPage() {
           setSlotFullWarning(null);
         }}
       />
-
       <SlotSection
         slots={slots}
         loading={slotsLoading}
@@ -275,7 +270,6 @@ export function NewOrderPage() {
           setSlotFullWarning(null);
         }}
       />
-
       <RestaurantSection
         restaurants={baseData.restaurants}
         selectedRestaurantId={selectedRestaurantId}

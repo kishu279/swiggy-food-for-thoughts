@@ -50,7 +50,7 @@
 
 .cd-btn-danger {
   background: var(--cd-danger);
-  color: #ffffff;
+  color: var(--cd-danger-contrast);
 }
 
 .cd-btn-block {
