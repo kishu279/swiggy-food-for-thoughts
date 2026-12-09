@@ -1,0 +1,111 @@
+# P8U1 Preflight and Audit
+
+## Preflight Checks
+- `git status -s`: empty
+- `git stash list`: empty
+- `docker compose ps`: postgres:17.12-alpine (127.0.0.1:5432) and redis:7.4.12-alpine (127.0.0.1:6379) running
+- P8 simulation merge status: **NOT present** (current HEAD on `develop` is `3de9b58`, following P7 merge `044a35f`, CI env fix `bab732e`, and dev-scripts/seed fix `3de9b58`)
+- `prisma migrate status`: 4 migrations found in `prisma/migrations`, database schema is up to date
+
+### `git log --oneline -8`
+```
+3de9b58 (HEAD -> develop) Merge branch 'fix/dev-scripts-and-seed' into develop
+3357d19 (fix/dev-scripts-and-seed) fix(demo): add dev/db scripts and today-relative seed slots
+bab732e (origin/develop) Merge branch 'fix/ci-test-env' into develop
+5d143ee (fix/ci-test-env) fix(ci): provide required secrets and test-setup defaults
+044a35f Merge branch 'phase/p7-metrics' into develop
+3b04644 (phase/p7-metrics) docs(metrics): record P7 gate evidence, manual check and progress report
+03a29a2 test(metrics): counts, races and summary
+8b92e75 feat(web): feedback form and metrics page
+```
+
+## (a) Current Web Routes, `App.tsx` Size, and Pages/Components
+- `apps/web/src/App.tsx`: **1166 lines**
+- Routes:
+  - `/` -> `LoginPage`
+  - `/orders` -> `OrdersPage`
+  - `/orders/:id` -> `OrderTrackingPage`
+  - `/rider` -> `RiderPage`
+  - `/hub` -> `HubPage`
+  - `/metrics` -> `MetricsPage`
+- Functions/Components in `apps/web/src/App.tsx`:
+  - `LoginPage` (line 55)
+  - `OrdersPage` (line 148)
+  - `formatCountdown` (line 319)
+  - `OrderTrackingPage` (line 329)
+  - `RiderPage` (line 689)
+  - `HubPage` (line 774)
+  - `MetricsPage` (line 959)
+  - `App` (line 1143)
+
+## (b) Current `POST /orders` Body Schema and Order DTO Shape
+- `CreateOrderInputSchema` (`packages/shared/src/schemas/orders.ts`):
+  - `hubId`: `z.string().min(1)`
+  - `slotId`: `z.string().min(1)`
+  - `pickupMode`: `z.enum(["HUB", "DOOR"]).default("HUB")`
+  - `restaurantId`: `z.string().min(1).default("rest-1")`
+- `OrderDtoSchema` (`packages/shared/src/schemas/orders.ts`):
+  - `id`: `string`
+  - `studentId`: `string`
+  - `hubId`: `string`
+  - `slotId`: `string`
+  - `groupId`: `string | null`
+  - `pickupMode`: `"HUB" | "DOOR"`
+  - `status`: `OrderStatus`
+  - `swiggyOrderRef`: `string`
+  - `holdUntil`: `string (datetime)`
+  - `createdAt`: `string (datetime)`
+  - `readyAt`: `string (datetime) | null`
+  - `pickedUpAt`: `string (datetime) | null`
+
+## (c) Student-Visible `GET /groups/:id` Response
+- `getGroupForSession` (`apps/api/src/domain/groups.ts`) checks membership for `role === "student"` (404 `NOT_FOUND` if caller is not a member) and returns `GroupDtoSchema.parse(...)`:
+  - `{ id, hubId, slotId, status, memberCount, optedInCount }`
+- Result: **No other student's `studentId` or `orderId` is exposed.** Explicit regression test `T-OC-03` will be added in P8U1.
+
+## (d) `POST /auth/logout` Status
+- `POST /auth/logout` **does NOT exist** (`apps/api/src/http/routes.ts` only registers `POST /auth/demo`). Will be added in P8U1 with `T-OC-04`.
+
+## (e) Error Codes in `packages/shared/src/errors.ts`
+1. `VALIDATION_ERROR`
+2. `PICKUP_MODE_UNSUPPORTED`
+3. `SLOT_HUB_MISMATCH`
+4. `UNAUTHENTICATED`
+5. `UNAUTHORIZED`
+6. `FORBIDDEN`
+7. `HUB_NOT_FOUND`
+8. `SLOT_NOT_FOUND`
+9. `ORDER_NOT_FOUND`
+10. `NOT_FOUND`
+11. `ILLEGAL_TRANSITION`
+12. `SLOT_FULL`
+13. `CONFLICT`
+14. `TOKEN_USED`
+15. `TOKEN_EXPIRED`
+16. `TOKEN_INVALID`
+17. `ORDER_NOT_READY`
+18. `FEEDBACK_NOT_ALLOWED`
+19. `FEEDBACK_EXISTS`
+20. `SWIGGY_REJECTED`
+21. `SWIGGY_UNAVAILABLE`
+22. `SWIGGY_TIMEOUT`
+23. `REDIS_UNAVAILABLE`
+24. `NOT_SUPPORTED`
+25. `INTERNAL`
+(25 existing codes; P8U1 adds `RESTAURANT_NOT_FOUND` 404 and `INVALID_ITEMS` 400.)
+
+## (f) Seeded Slot Start Times (`startsAt`) in UTC and `Asia/Kolkata`
+Note: Dev DB currently holds slots seeded on 2026-12-08 (via `3357d19`):
+- `hub-gate` ("Main Gate Hub"):
+  - `hub-gate-s1`: UTC `2026-12-08 12:00` | IST `2026-12-08 17:30`
+  - `hub-gate-s2`: UTC `2026-12-08 12:30` | IST `2026-12-08 18:00`
+  - `hub-gate-s3`: UTC `2026-12-08 13:00` | IST `2026-12-08 18:30`
+  - `hub-gate-s4`: UTC `2026-12-08 19:00` | IST `2026-12-09 00:30`
+  - `hub-gate-s5`: UTC `2026-12-08 19:30` | IST `2026-12-09 01:00`
+  - `hub-gate-s6`: UTC `2026-12-08 20:00` | IST `2026-12-09 01:30`
+- `hub-hostel` ("Hostel Block A Lobby"): same 6 windows (`hub-hostel-s1`..`s6`)
+- `hub-library` ("Central Library Porch"): same 6 windows (`hub-library-s1`..`s6`)
+- `docs/evidence.md`: not present (no custom campus hub display names or demo catalog).
+
+## (g) Reference Images (`docs/design/reference/`)
+- `docs/design/reference/` does **not exist** (no reference images present).
