@@ -19,13 +19,11 @@ import { AppShell, type NavItem } from "./components/AppShell.js";
 import { HubPage } from "./features/legacy/HubPage.js";
 import { MetricsPage } from "./features/legacy/MetricsPage.js";
 import { RiderPage } from "./features/legacy/RiderPage.js";
-import {
-  LoginStubPage,
-  StudentHomeStubPage,
-  StudentNewOrderStubPage,
-  StudentOrdersStubPage,
-  StudentTrackingStubPage,
-} from "./features/student/StudentStubs.js";
+import { LoginPage } from "./features/student/LoginPage.js";
+import { NewOrderPage } from "./features/student/NewOrderPage.js";
+import { StudentHomePage } from "./features/student/StudentHomePage.js";
+import { StudentOrdersPage } from "./features/student/StudentOrdersPage.js";
+import { StudentTrackingStubPage } from "./features/student/StudentStubs.js";
 import { useCampusSocket } from "./lib/hooks.js";
 import {
   applyThemeMode,
@@ -117,12 +115,12 @@ function AppLayout() {
     >
       <Routes>
         <Route path="/" element={<RootRedirect />} />
-        <Route path="/login" element={<LoginStubPage />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route
           path="/student"
           element={
             <RequireRole allowed={["student"]}>
-              <StudentHomeStubPage />
+              <StudentHomePage />
             </RequireRole>
           }
         />
@@ -130,7 +128,7 @@ function AppLayout() {
           path="/student/new"
           element={
             <RequireRole allowed={["student"]}>
-              <StudentNewOrderStubPage />
+              <NewOrderPage />
             </RequireRole>
           }
         />
@@ -138,7 +136,7 @@ function AppLayout() {
           path="/student/orders"
           element={
             <RequireRole allowed={["student"]}>
-              <StudentOrdersStubPage />
+              <StudentOrdersPage />
             </RequireRole>
           }
         />

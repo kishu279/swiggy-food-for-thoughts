@@ -1,0 +1,111 @@
+.cd-choice-grid {
+  display: grid;
+  gap: var(--cd-space-2);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .cd-choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cd-choice-card {
+  width: 100%;
+  min-height: var(--cd-touch-min);
+  text-align: left;
+  display: grid;
+  gap: 6px;
+  padding: var(--cd-space-3) var(--cd-space-4);
+  border-radius: var(--cd-radius-md);
+  border: 1.5px solid var(--cd-border-subtle);
+  background: var(--cd-surface-raised);
+  cursor: pointer;
+  transition:
+    border-color var(--cd-duration) var(--cd-ease),
+    background-color var(--cd-duration) var(--cd-ease);
+}
+
+.cd-choice-card.is-selected {
+  border-color: var(--cd-primary);
+  background: var(--cd-surface-subtle);
+}
+
+.cd-choice-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cd-tabs {
+  display: inline-flex;
+  gap: var(--cd-space-2);
+  padding: 4px;
+  border-radius: var(--cd-radius-sm);
+  background: var(--cd-surface-subtle);
+}
+
+.cd-tab {
+  min-height: var(--cd-touch-min);
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  font-weight: 600;
+  color: var(--cd-text-muted);
+  cursor: pointer;
+}
+
+.cd-tab[aria-selected="true"] {
+  background: var(--cd-surface-raised);
+  color: var(--cd-text);
+  box-shadow: var(--cd-shadow-sm);
+}
+
+.cd-diet-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cd-text-muted);
+}
+
+.cd-rating-group {
+  display: flex;
+  gap: var(--cd-space-2);
+  flex-wrap: wrap;
+}
+
+.cd-rating-option {
+  min-width: var(--cd-touch-min);
+  min-height: var(--cd-touch-min);
+  padding: 0 12px;
+  border-radius: var(--cd-radius-sm);
+  border: 1.5px solid var(--cd-border);
+  background: var(--cd-surface-raised);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cd-rating-option[aria-checked="true"] {
+  border-color: var(--cd-primary);
+  background: var(--cd-primary);
+  color: var(--cd-primary-contrast);
+}
+
+.cd-tag-chip {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: var(--cd-radius-pill);
+  border: 1px solid var(--cd-border);
+  background: var(--cd-surface-raised);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cd-tag-chip[aria-pressed="true"] {
+  border-color: var(--cd-primary);
+  background: var(--cd-primary);
+  color: var(--cd-primary-contrast);
+}

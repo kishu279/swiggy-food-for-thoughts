@@ -44,8 +44,8 @@ export function Input({
   ...rest
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string;
-  hint?: string;
-  error?: string;
+  hint?: string | undefined;
+  error?: string | undefined;
 }) {
   const autoId = useId();
   const fieldId = id ?? autoId;
@@ -71,8 +71,8 @@ export function Select({
   ...rest
 }: SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
-  hint?: string;
-  error?: string;
+  hint?: string | undefined;
+  error?: string | undefined;
 }) {
   const autoId = useId();
   const fieldId = id ?? autoId;
@@ -99,8 +99,8 @@ export function TextArea({
   ...rest
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
   label: string;
-  hint?: string;
-  error?: string;
+  hint?: string | undefined;
+  error?: string | undefined;
 }) {
   const autoId = useId();
   const fieldId = id ?? autoId;
