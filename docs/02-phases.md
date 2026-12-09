@@ -24,6 +24,7 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 | P5 | Rider, hub, QR pickup | ☑ | ☑ |
 | P6 | Failure prevention and redirect (F4) | ☑ | ☑ |
 | P7 | Feedback and metrics | ☑ | ☑ |
+| P8U1 | UI redesign part 1 (design system & student UX) | ☑ | ☑ |
 | P8 | Simulation and impact model | ☐ | ☐ |
 | P9 | Demo hardening | ☐ | ☐ |
 

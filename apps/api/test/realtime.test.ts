@@ -256,7 +256,6 @@ describe("Realtime Socket.io & Fan-out", () => {
             hubId: "hub-alpha",
             slotId,
             pickupMode: "HUB",
-            swiggyOrderRef: `SWG-LAT-1-${i}`,
           })
           .expect(201);
 
@@ -267,7 +266,6 @@ describe("Realtime Socket.io & Fan-out", () => {
             hubId: "hub-alpha",
             slotId,
             pickupMode: "HUB",
-            swiggyOrderRef: `SWG-LAT-2-${i}`,
           })
           .expect(201);
 
@@ -379,7 +377,6 @@ describe("Realtime Socket.io & Fan-out", () => {
         hubId: "hub-alpha",
         slotId: "slot-rt-1",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-ISO-1",
       })
       .expect(201);
 
@@ -390,7 +387,6 @@ describe("Realtime Socket.io & Fan-out", () => {
         hubId: "hub-alpha",
         slotId: "slot-rt-other",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-ISO-3",
       })
       .expect(201);
 
@@ -450,7 +446,6 @@ describe("Realtime Socket.io & Fan-out", () => {
         hubId: "hub-alpha",
         slotId: "slot-rt-1",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-AUTH-1",
       })
       .expect(201);
 
@@ -483,7 +478,6 @@ describe("Realtime Socket.io & Fan-out", () => {
         hubId: "hub-alpha",
         slotId: "slot-rt-1",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-FAN-1",
       })
       .expect(201);
 
@@ -514,7 +508,6 @@ describe("Realtime Socket.io & Fan-out", () => {
           hubId: "hub-alpha",
           slotId: "slot-rt-1",
           pickupMode: "HUB",
-          swiggyOrderRef: "SWG-FAN-2",
         })
         .expect(201);
 

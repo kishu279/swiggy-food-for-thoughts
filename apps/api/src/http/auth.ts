@@ -112,6 +112,18 @@ export function createDemoAuthHandler(config: AppConfig): RequestHandler {
   };
 }
 
+export function createLogoutHandler(config: AppConfig): RequestHandler {
+  return (_req: Request, res: Response): void => {
+    res.clearCookie(SESSION_COOKIE_NAME, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      secure: config.NODE_ENV === "production",
+    });
+    res.status(204).end();
+  };
+}
+
 export function requireRole(
   config: AppConfig,
   ...roles: readonly DemoRole[]

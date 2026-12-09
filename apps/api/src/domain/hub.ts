@@ -4,8 +4,9 @@ import type { Logger } from "pino";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import { consumePickupTokenInTx, issuePickupTokenInTx } from "../qr/token.js";
+import type { SwiggyPort } from "../swiggy/port.js";
 import type { EventBus } from "./events.js";
-import { toOrderDto } from "./orders.js";
+import { buildOrderDto, buildOrderDtos } from "./orders.js";
 import { applyTransition, withTransactionAndEvents } from "./transitions.js";
 
 export async function markOrderReady(
@@ -15,6 +16,7 @@ export async function markOrderReady(
     clock: Clock;
     logger: Logger;
     eventBus?: EventBus;
+    swiggy?: SwiggyPort;
   },
   orderId: string,
 ): Promise<OrderDto> {
@@ -54,7 +56,7 @@ export async function markOrderReady(
       const updated = await tx.order.findUniqueOrThrow({
         where: { id: order.id },
       });
-      return toOrderDto(updated);
+      return buildOrderDto(tx, updated, deps.swiggy);
     },
   );
 }
@@ -66,6 +68,7 @@ export async function scanPickupToken(
     clock: Clock;
     logger: Logger;
     eventBus?: EventBus;
+    swiggy?: SwiggyPort;
   },
   token: string,
 ): Promise<OrderDto> {
@@ -91,15 +94,18 @@ export async function scanPickupToken(
       const updated = await tx.order.findUniqueOrThrow({
         where: { id: orderId },
       });
-      return toOrderDto(updated);
+      return buildOrderDto(tx, updated, deps.swiggy);
     },
   );
 }
 
-export async function listHubOrders(prisma: PrismaClient): Promise<OrderDto[]> {
+export async function listHubOrders(
+  prisma: PrismaClient,
+  swiggy?: SwiggyPort,
+): Promise<OrderDto[]> {
   const rows = await prisma.order.findMany({
     where: { status: { in: ["REDIRECTED", "AT_HUB", "READY"] } },
     orderBy: { createdAt: "asc" },
   });
-  return rows.map(toOrderDto);
+  return buildOrderDtos(prisma, rows, swiggy);
 }

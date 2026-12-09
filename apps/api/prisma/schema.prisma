@@ -70,6 +70,9 @@ model Order {
   pickupMode     PickupMode   @default(HUB)
   status         OrderStatus  @default(CREATED)
   swiggyOrderRef String
+  restaurantId   String?
+  itemsSnapshot  Json?
+  totalMinor     Int?
   holdUntil      DateTime
   createdAt      DateTime     @default(now())
   readyAt        DateTime?

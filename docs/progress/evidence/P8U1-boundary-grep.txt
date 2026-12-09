@@ -1,0 +1,114 @@
+=== 1. dangerouslySetInnerHTML in apps/web ===
+(none)
+=== 2. http(s):// literals in apps/web/src ===
+apps/web/src/lib/api.ts:16:export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+=== 3. localStorage in apps/web/src ===
+apps/web/src/lib/theme.ts:7:    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+apps/web/src/lib/theme.ts:29:    window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+=== 4. apps/web imports from apps/api ===
+(none)
+=== 5. package.json diff vs develop (54e73f3) ===
+diff --git a/apps/web/package.json b/apps/web/package.json
+index 19d2d08..14da1a8 100644
+--- a/apps/web/package.json
++++ b/apps/web/package.json
+@@ -5,7 +5,7 @@
+   "type": "module",
+   "scripts": {
+     "dev": "vite",
+-    "build": "vite build",
++    "build": "vite build && node ../../scripts/check-bundle.mjs",
+     "typecheck": "tsc --noEmit",
+     "lint": "eslint .",
+     "test": "vitest run"
+diff --git a/package.json b/package.json
+index 358b38e..8b75e78 100644
+--- a/package.json
++++ b/package.json
+@@ -14,9 +14,14 @@
+     "lint": "eslint . && prettier --check .",
+     "test": "vitest run scripts/check-pins.test.mjs && pnpm -r test",
+     "check": "pnpm check:pins && pnpm db:generate && pnpm typecheck && pnpm lint && pnpm test && pnpm --filter @campus-drop/web build",
+-    "hooks:install": "git config core.hooksPath .githooks"
++    "hooks:install": "git config core.hooksPath .githooks",
++    "ui:seed": "tsx scripts/ui-seed.ts",
++    "ui:dev": "tsx scripts/ui-dev.ts",
++    "ui:shots": "tsx scripts/ui-shots.ts",
++    "ui:test": "tsx scripts/ui-test.ts"
+   },
+   "devDependencies": {
++    "@playwright/test": "1.65.1",
+     "@types/node": "22.20.5",
+     "eslint": "10.15.0",
+     "prettier": "3.10.1",
+=== 6. apps/api/src/swiggy diff summary vs develop (54e73f3) ===
+ apps/api/src/swiggy/catalog.ts | 185 +++++++++++++++++++++++++++++++++++++++++
+ apps/api/src/swiggy/mock.ts    |  37 +++++++--
+ apps/api/src/swiggy/port.ts    |   1 +
+ 3 files changed, 217 insertions(+), 6 deletions(-)
+=== 7. process.env outside allowed files ===
+apps/api/src/config.ts:100:export const config: AppConfig = parseConfig(process.env);
+=== 8. console.log in app/shared src ===
+(none)
+=== 9. status assignments outside transitions.ts ===
+apps/api/src/domain/rider.ts:92:      (o) => o.status === "ASSIGNED" || o.status === "REDIRECTED",
+apps/api/src/domain/orders.ts:448:          group.status === "FORMING"
+apps/api/src/domain/transitions.ts:24:  status: GroupStatus;
+apps/api/src/domain/transitions.ts:31:  status: OrderStatus;
+apps/api/src/domain/transitions.ts:49:    select: { status: true },
+apps/api/src/domain/transitions.ts:52:  const status = deriveGroupStatus(statuses);
+apps/api/src/domain/transitions.ts:71:    where: { id: order.id, status: order.status },
+apps/api/src/domain/transitions.ts:73:      status: nextStatus,
+apps/api/src/domain/transitions.ts:164:    status: nextStatus,
+apps/api/src/domain/transitions.ts:174:      status: outcome.status,
+=== 10. MetricEvent direct writes outside domain/metrics.ts ===
+apps/api/src/domain/metrics.ts:47:      INSERT INTO "MetricEvent" ("id", "type", "orderId", "valueNum", "dedupeKey", "at")
+apps/api/src/domain/metrics.ts:61:  await db.metricEvent.create({
+=== 11. apps/web/src file line counts (max 300) ===
+    25 apps/web/src/app/NotFoundPage.tsx
+    90 apps/web/src/app/session.tsx
+   194 apps/web/src/App.tsx
+   114 apps/web/src/components/AppShell.tsx
+    52 apps/web/src/components/Banner.tsx
+    41 apps/web/src/components/Button.tsx
+    13 apps/web/src/components/Card.tsx
+    34 apps/web/src/components/ConnectionDot.tsx
+    52 apps/web/src/components/CountdownRing.tsx
+    45 apps/web/src/components/EmptyState.tsx
+   118 apps/web/src/components/Fields.tsx
+   102 apps/web/src/components/Icon.tsx
+    28 apps/web/src/components/Meter.tsx
+   127 apps/web/src/components/QrCard.tsx
+    46 apps/web/src/components/QtyStepper.tsx
+   101 apps/web/src/components/Sheet.tsx
+    21 apps/web/src/components/Skeleton.tsx
+    29 apps/web/src/components/StatusChip.tsx
+    42 apps/web/src/components/Stepper.tsx
+   290 apps/web/src/design/base.css
+   262 apps/web/src/design/components.css
+    76 apps/web/src/design/status.ts
+   151 apps/web/src/design/surfaces.css
+   122 apps/web/src/design/tokens.css
+   195 apps/web/src/features/legacy/HubPage.tsx
+   187 apps/web/src/features/legacy/MetricsPage.tsx
+    91 apps/web/src/features/legacy/RiderPage.tsx
+   201 apps/web/src/features/student/FeedbackSheet.tsx
+   166 apps/web/src/features/student/LoginPage.tsx
+   296 apps/web/src/features/student/NewOrderPage.tsx
+   100 apps/web/src/features/student/NewOrderReview.tsx
+   205 apps/web/src/features/student/NewOrderSections.tsx
+   123 apps/web/src/features/student/StudentHomePage.tsx
+   148 apps/web/src/features/student/StudentOrdersPage.tsx
+   291 apps/web/src/features/student/StudentTrackingPage.tsx
+   146 apps/web/src/features/student/TrackingCards.tsx
+     1 apps/web/src/index.ts
+   253 apps/web/src/lib/api.ts
+    63 apps/web/src/lib/errors.ts
+    78 apps/web/src/lib/format.ts
+   148 apps/web/src/lib/hooks.ts
+    81 apps/web/src/lib/socket.ts
+    33 apps/web/src/lib/theme.ts
+    19 apps/web/src/main.tsx
+   131 apps/web/src/styles.css
+  5131 total
+FILES_OVER_300=none (max is 296 lines: apps/web/src/features/student/NewOrderPage.tsx)

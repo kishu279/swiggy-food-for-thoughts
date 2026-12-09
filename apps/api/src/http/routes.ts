@@ -41,6 +41,7 @@ import { type RiskMessageDrafter, runRiskTick } from "../risk/tick.js";
 import type { SwiggyPort } from "../swiggy/port.js";
 import {
   createDemoAuthHandler,
+  createLogoutHandler,
   requireRole,
   type AuthenticatedRequest,
 } from "./auth.js";
@@ -69,6 +70,20 @@ export function createApiRouter(deps: RouterDeps): Router {
   });
 
   router.post("/auth/demo", createDemoAuthHandler(deps.config));
+  router.post("/auth/logout", createLogoutHandler(deps.config));
+
+  router.get(
+    "/restaurants",
+    requireRole(deps.config, "student", "rider", "hub"),
+    async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const restaurants = await deps.swiggy.listRestaurants();
+        res.status(200).json(restaurants);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   router.get(
     "/hubs",
@@ -112,7 +127,11 @@ export function createApiRouter(deps: RouterDeps): Router {
         if (!studentId) {
           throw new DomainError("UNAUTHENTICATED", "Student session required");
         }
-        const orders = await listOrdersForStudent(deps.prisma, studentId);
+        const orders = await listOrdersForStudent(
+          deps.prisma,
+          studentId,
+          deps.swiggy,
+        );
         res.status(200).json(orders);
       } catch (err) {
         next(err);
@@ -190,7 +209,12 @@ export function createApiRouter(deps: RouterDeps): Router {
           throw new DomainError("UNAUTHENTICATED", "Session required");
         }
         const orderId = String(req.params.id ?? "");
-        const order = await getOrderForSession(deps.prisma, orderId, session);
+        const order = await getOrderForSession(
+          deps.prisma,
+          orderId,
+          session,
+          deps.swiggy,
+        );
         res.status(200).json(order);
       } catch (err) {
         next(err);
@@ -335,7 +359,7 @@ export function createApiRouter(deps: RouterDeps): Router {
     requireRole(deps.config, "hub"),
     async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
-        const orders = await listHubOrders(deps.prisma);
+        const orders = await listHubOrders(deps.prisma, deps.swiggy);
         res.status(200).json(orders);
       } catch (err) {
         next(err);
@@ -355,6 +379,7 @@ export function createApiRouter(deps: RouterDeps): Router {
             config: deps.config,
             clock: deps.clock,
             logger: deps.logger,
+            swiggy: deps.swiggy,
             ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
           },
           orderId,
@@ -378,6 +403,7 @@ export function createApiRouter(deps: RouterDeps): Router {
             config: deps.config,
             clock: deps.clock,
             logger: deps.logger,
+            swiggy: deps.swiggy,
             ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
           },
           input.token,

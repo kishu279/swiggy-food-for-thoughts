@@ -1,0 +1,7 @@
+=== Playwright Pin & Publish Date ===
+24:    "@playwright/test": "1.65.1",
+version = '1.65.1'
+engines = {"node":">=20"}
+peerDependencies = 
+time.modified = '2026-12-09T18:14:13.465Z'
+1.65.1 published: 2026-11-13T21:12:37.610Z

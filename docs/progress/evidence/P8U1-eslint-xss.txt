@@ -1,0 +1,9 @@
+=== ESLint dangerouslySetInnerHTML Negative Proof ===
+
+/home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/web/src/app/NotFoundPage.tsx
+  13:12  error  dangerouslySetInnerHTML is forbidden in apps/web to prevent XSS  no-restricted-syntax
+
+✖ 1 problem (1 error, 0 warnings)
+
+ESLINT_EXIT=1
+AFTER_REVERT_EXIT=0

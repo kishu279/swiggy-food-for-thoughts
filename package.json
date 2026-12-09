@@ -14,9 +14,14 @@
     "lint": "eslint . && prettier --check .",
     "test": "vitest run scripts/check-pins.test.mjs && pnpm -r test",
     "check": "pnpm check:pins && pnpm db:generate && pnpm typecheck && pnpm lint && pnpm test && pnpm --filter @campus-drop/web build",
-    "hooks:install": "git config core.hooksPath .githooks"
+    "hooks:install": "git config core.hooksPath .githooks",
+    "ui:seed": "tsx scripts/ui-seed.ts",
+    "ui:dev": "tsx scripts/ui-dev.ts",
+    "ui:shots": "tsx scripts/ui-shots.ts",
+    "ui:test": "tsx scripts/ui-test.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/node": "22.20.5",
     "eslint": "10.15.0",
     "prettier": "3.10.1",

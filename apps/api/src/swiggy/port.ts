@@ -9,6 +9,7 @@ import type {
 } from "@campus-drop/shared";
 
 export interface SwiggyPort {
+  listRestaurants(): Promise<Restaurant[]>;
   getRestaurant(id: string): Promise<Restaurant>;
   placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult>;
   setPrepWindow(orderRef: string, readyBy: Date): Promise<void>;

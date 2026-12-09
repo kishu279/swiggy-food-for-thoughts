@@ -42,7 +42,7 @@ campus-drop/
 | `Campus` | id, name | One row in seed |
 | `Hub` | id, campusId, name, lat, lng, capacityPerSlot | Gate, hostel lobby, library |
 | `Slot` | id, hubId, startsAt, endsAt, capacity | Capacity is the hard cap for F3 |
-| `Order` | id, studentId, hubId, slotId, groupId?, riderId?, pickupMode, status, swiggyOrderRef, holdUntil, createdAt, readyAt?, pickedUpAt? | `status` only changes via `transition()`; `holdUntil` defaults to `slot.endsAt + HOLD_MINUTES` |
+| `Order` | id, studentId, hubId, slotId, groupId?, riderId?, pickupMode, status, swiggyOrderRef, restaurantId?, itemsSnapshot?, totalMinor?, holdUntil, createdAt, readyAt?, pickedUpAt? | `status` only changes via `transition()`; `holdUntil` defaults to `slot.endsAt + HOLD_MINUTES` |
 | `Group` | id, hubId, slotId, status, firstAtHubAt? | Unique on `(hubId, slotId)`; `status`: `FORMING\|ASSIGNED\|AT_HUB\|CLOSED` |
 | `GroupMember` | groupId, orderId, optedIn | Unique on `orderId`; `optedIn` boolean default `false` |
 | `PickupToken` | id, orderId, nonce, expiresAt, usedAt? | Unique on `orderId`; single use |
@@ -78,7 +78,9 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | Method + path | Role | Purpose | Success | Errors |
 |---|---|---|---|---|
 | `POST /auth/demo` | any | Set role cookie | 204 | 400 |
+| `POST /auth/logout` | any | Clear session cookie | 204 | |
 | `GET /health` | any | Health & `demoControls` flag | 200 | |
+| `GET /restaurants` | student\|rider\|hub | List demo restaurant catalog | 200 | |
 | `GET /hubs` | student | List hubs | 200 | |
 | `GET /slots?hubId=` | student\|rider\|hub | Slots with booked and remaining capacity | 200 | 400, 404 |
 | `POST /orders` | student | Create order (hub, slot, pickupMode) | 201 | 409 `SLOT_FULL`, 400 |
@@ -104,10 +106,10 @@ Error body is always `{ code: string, message: string }` (never a stack trace; u
 
 | `DomainError` code | HTTP |
 |---|---|
-| `VALIDATION_ERROR`, `PICKUP_MODE_UNSUPPORTED`, `SLOT_HUB_MISMATCH`, `TOKEN_INVALID` | 400 |
+| `VALIDATION_ERROR`, `PICKUP_MODE_UNSUPPORTED`, `SLOT_HUB_MISMATCH`, `INVALID_ITEMS`, `TOKEN_INVALID` | 400 |
 | `UNAUTHENTICATED` | 401 |
 | `FORBIDDEN` | 403 |
-| `HUB_NOT_FOUND`, `SLOT_NOT_FOUND`, `ORDER_NOT_FOUND`, `NOT_FOUND` | 404 |
+| `HUB_NOT_FOUND`, `SLOT_NOT_FOUND`, `ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `NOT_FOUND` | 404 |
 | `ILLEGAL_TRANSITION`, `SLOT_FULL`, `TOKEN_USED`, `ORDER_NOT_READY`, `FEEDBACK_NOT_ALLOWED`, `FEEDBACK_EXISTS`, `CONFLICT` | 409 |
 | `TOKEN_EXPIRED` | 410 |
 | `SWIGGY_REJECTED` | 422 |
