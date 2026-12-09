@@ -1,0 +1,29 @@
+=== Prisma Schema Drift Check ===
+Datasource "db": PostgreSQL database "campus_drop_p8u1_drift", schema "public" at "localhost:5432"
+
+5 migrations found in prisma/migrations
+
+Applying migration `20261206071502_init`
+Applying migration `20261206122245_add_order_rider_id`
+Applying migration `20261206170200_groups_status_and_opted_in`
+Applying migration `20261207091500_p7_metrics_dedupe_feedback_wait`
+Applying migration `20261209063000_p8u1_order_items_snapshot`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261206071502_init/
+    └─ migration.sql
+  └─ 20261206122245_add_order_rider_id/
+    └─ migration.sql
+  └─ 20261206170200_groups_status_and_opted_in/
+    └─ migration.sql
+  └─ 20261207091500_p7_metrics_dedupe_feedback_wait/
+    └─ migration.sql
+  └─ 20261209063000_p8u1_order_items_snapshot/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+No difference detected.
+
+DRIFT_CHECK_EXIT=0
