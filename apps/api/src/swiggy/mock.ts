@@ -15,6 +15,7 @@ import {
   type RewardInput,
   type RewardResult,
 } from "@campus-drop/shared";
+import { DEMO_CATALOG } from "./catalog.js";
 import type { SwiggyPort } from "./port.js";
 
 export type SwiggyMethod = keyof SwiggyPort;
@@ -25,10 +26,14 @@ export class MockSwiggyAdapter implements SwiggyPort {
   private orderCounter = 0;
   private batchCounter = 0;
   private readonly latencyMs: number;
+  private catalog: Restaurant[];
   private readonly failures = new Map<SwiggyMethod, SwiggyFailureCode>();
 
-  public constructor(options?: { latencyMs?: number }) {
+  public constructor(options?: { latencyMs?: number; catalog?: Restaurant[] }) {
     this.latencyMs = options?.latencyMs ?? 0;
+    this.catalog = structuredClone(
+      options?.catalog ? options.catalog : [...DEMO_CATALOG],
+    );
   }
 
   public failNext(
@@ -42,6 +47,18 @@ export class MockSwiggyAdapter implements SwiggyPort {
     this.orderCounter = 0;
     this.batchCounter = 0;
     this.failures.clear();
+  }
+
+  public updateItemPriceForTest(
+    restaurantId: string,
+    itemId: string,
+    newPriceMinor: number,
+  ): void {
+    const rest = this.catalog.find((r) => r.id === restaurantId);
+    const item = rest?.items.find((i) => i.id === itemId);
+    if (item) {
+      item.priceMinor = newPriceMinor;
+    }
   }
 
   private async maybeDelayAndFail(method: SwiggyMethod): Promise<void> {
@@ -60,13 +77,21 @@ export class MockSwiggyAdapter implements SwiggyPort {
     }
   }
 
+  public async listRestaurants(): Promise<Restaurant[]> {
+    await this.maybeDelayAndFail("listRestaurants");
+    return this.catalog.map((r) => RestaurantSchema.parse(structuredClone(r)));
+  }
+
   public async getRestaurant(id: string): Promise<Restaurant> {
     await this.maybeDelayAndFail("getRestaurant");
-    return RestaurantSchema.parse({
-      id,
-      name: `Campus Kitchen (${id})`,
-      prepMinutes: 15,
-    });
+    const found = this.catalog.find((r) => r.id === id);
+    if (!found) {
+      throw new DomainError(
+        "RESTAURANT_NOT_FOUND",
+        `Restaurant "${id}" not found`,
+      );
+    }
+    return RestaurantSchema.parse(structuredClone(found));
   }
 
   public async placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {

@@ -239,6 +239,7 @@ describe("Slots, Concurrency & Dispatch", () => {
       },
     });
     const failingSwiggy = {
+      listRestaurants: () => swiggy.listRestaurants(),
       getRestaurant: (id: string) => swiggy.getRestaurant(id),
       setPrepWindow: (ref: string, readyBy: Date) =>
         swiggy.setPrepWindow(ref, readyBy),
@@ -397,6 +398,7 @@ describe("Slots, Concurrency & Dispatch", () => {
 
   it("compensation uses floor-at-zero decrement (never goes below 0 on Swiggy failure after key reset)", async () => {
     const resetAndFailSwiggy = {
+      listRestaurants: () => swiggy.listRestaurants(),
       getRestaurant: (id: string) => swiggy.getRestaurant(id),
       setPrepWindow: (ref: string, readyBy: Date) =>
         swiggy.setPrepWindow(ref, readyBy),

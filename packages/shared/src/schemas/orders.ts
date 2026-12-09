@@ -1,16 +1,20 @@
 import { z } from "zod";
 import { ORDER_EVENTS, ORDER_STATUSES } from "../state-machine.js";
+import { OrderItemInputSchema, OrderItemSnapshotSchema } from "./swiggy.js";
 
 export const PickupModeSchema = z.enum(["HUB", "DOOR"]);
 export const OrderStatusSchema = z.enum(ORDER_STATUSES);
 export const OrderEventSchema = z.enum(ORDER_EVENTS);
 
-export const CreateOrderInputSchema = z.object({
-  hubId: z.string().min(1),
-  slotId: z.string().min(1),
-  pickupMode: PickupModeSchema.default("HUB"),
-  restaurantId: z.string().min(1).default("rest-1"),
-});
+export const CreateOrderInputSchema = z
+  .object({
+    hubId: z.string().min(1),
+    slotId: z.string().min(1),
+    pickupMode: PickupModeSchema.default("HUB"),
+    restaurantId: z.string().min(1).optional(),
+    items: z.array(OrderItemInputSchema).optional(),
+  })
+  .strict();
 
 export const OrderDtoSchema = z.object({
   id: z.string().min(1),
@@ -21,6 +25,10 @@ export const OrderDtoSchema = z.object({
   pickupMode: PickupModeSchema,
   status: OrderStatusSchema,
   swiggyOrderRef: z.string().min(1),
+  restaurantId: z.string().nullable(),
+  restaurantName: z.string().nullable(),
+  items: z.array(OrderItemSnapshotSchema),
+  totalMinor: z.number().int().nonnegative().nullable(),
   holdUntil: z.string().datetime(),
   createdAt: z.string().datetime(),
   readyAt: z.string().datetime().nullable(),

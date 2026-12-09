@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import {
   DomainError,
+  OrderItemSnapshotSchema,
   transition,
   type CreateOrderInput,
   type OrderDto,
+  type OrderItemSnapshot,
   type OrderStatus,
 } from "@campus-drop/shared";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
+import { z } from "zod";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import type { DemoSession } from "../http/auth.js";
@@ -36,7 +39,11 @@ export interface OrderServiceDeps {
   eventBus?: EventBus;
 }
 
-export function toOrderDto(row: {
+const MAX_DISTINCT_ITEMS = 8;
+const MAX_TOTAL_QTY = 20;
+const ItemsSnapshotArraySchema = z.array(OrderItemSnapshotSchema);
+
+export interface OrderRowLike {
   id: string;
   studentId: string;
   hubId: string;
@@ -45,11 +52,26 @@ export function toOrderDto(row: {
   pickupMode: "HUB" | "DOOR";
   status: OrderStatus;
   swiggyOrderRef: string;
+  restaurantId: string | null;
+  itemsSnapshot: Prisma.JsonValue | null;
+  totalMinor: number | null;
   holdUntil: Date;
   createdAt: Date;
   readyAt: Date | null;
   pickedUpAt: Date | null;
-}): OrderDto {
+}
+
+export function toOrderDto(
+  row: OrderRowLike,
+  resolved?: { restaurantName?: string | null },
+): OrderDto {
+  const items =
+    row.itemsSnapshot !== null
+      ? ItemsSnapshotArraySchema.parse(row.itemsSnapshot)
+      : [];
+  const restaurantName =
+    resolved?.restaurantName !== undefined ? resolved.restaurantName : null;
+
   return {
     id: row.id,
     studentId: row.studentId,
@@ -59,11 +81,114 @@ export function toOrderDto(row: {
     pickupMode: row.pickupMode,
     status: row.status,
     swiggyOrderRef: row.swiggyOrderRef,
+    restaurantId: row.restaurantId,
+    restaurantName,
+    items,
+    totalMinor: row.totalMinor,
     holdUntil: row.holdUntil.toISOString(),
     createdAt: row.createdAt.toISOString(),
     readyAt: row.readyAt ? row.readyAt.toISOString() : null,
     pickedUpAt: row.pickedUpAt ? row.pickedUpAt.toISOString() : null,
   };
+}
+
+async function resolveRestaurantNameMap(
+  swiggy?: SwiggyPort,
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (!swiggy) {
+    return map;
+  }
+  try {
+    const restaurants = await swiggy.listRestaurants();
+    for (const r of restaurants) {
+      map.set(r.id, r.name);
+    }
+  } catch {
+    // Graceful fallback if catalog listing is disabled/injected to fail during read
+  }
+  return map;
+}
+
+function buildValidatedSnapshot(
+  rawItems: NonNullable<CreateOrderInput["items"]>,
+  menuItems: ReadonlyArray<{
+    id: string;
+    name: string;
+    priceMinor: number;
+    veg: boolean;
+  }>,
+  restaurantId: string,
+): { itemsSnapshot: OrderItemSnapshot[]; totalMinor: number } {
+  if (rawItems.length === 0) {
+    throw new DomainError(
+      "INVALID_ITEMS",
+      "Order items list cannot be empty when items field is provided",
+    );
+  }
+
+  const byId = new Map(menuItems.map((item) => [item.id, item]));
+  const aggregatedQty = new Map<string, number>();
+  const orderedIds: string[] = [];
+  let totalQty = 0;
+
+  for (const entry of rawItems) {
+    if (!Number.isInteger(entry.qty) || entry.qty < 1 || entry.qty > 10) {
+      throw new DomainError(
+        "INVALID_ITEMS",
+        `Item "${entry.itemId}" qty must be an integer between 1 and 10`,
+      );
+    }
+    if (!byId.has(entry.itemId)) {
+      throw new DomainError(
+        "INVALID_ITEMS",
+        `Item "${entry.itemId}" is not available at restaurant "${restaurantId}"`,
+      );
+    }
+    const prev = aggregatedQty.get(entry.itemId) ?? 0;
+    const nextQty = prev + entry.qty;
+    if (nextQty > 10) {
+      throw new DomainError(
+        "INVALID_ITEMS",
+        `Item "${entry.itemId}" total qty cannot exceed 10`,
+      );
+    }
+    if (!aggregatedQty.has(entry.itemId)) {
+      orderedIds.push(entry.itemId);
+    }
+    aggregatedQty.set(entry.itemId, nextQty);
+    totalQty += entry.qty;
+  }
+
+  if (orderedIds.length > MAX_DISTINCT_ITEMS) {
+    throw new DomainError(
+      "INVALID_ITEMS",
+      `At most ${MAX_DISTINCT_ITEMS} distinct items are allowed per order`,
+    );
+  }
+  if (totalQty > MAX_TOTAL_QTY) {
+    throw new DomainError(
+      "INVALID_ITEMS",
+      `Total item quantity cannot exceed ${MAX_TOTAL_QTY}`,
+    );
+  }
+
+  const itemsSnapshot: OrderItemSnapshot[] = [];
+  let totalMinor = 0;
+  for (const itemId of orderedIds) {
+    const catalogItem = byId.get(itemId)!;
+    const qty = aggregatedQty.get(itemId)!;
+    itemsSnapshot.push({
+      itemId: catalogItem.id,
+      name: catalogItem.name,
+      priceMinor: catalogItem.priceMinor,
+      qty,
+      veg: catalogItem.veg,
+    });
+    totalMinor += catalogItem.priceMinor * qty;
+  }
+
+  return { itemsSnapshot, totalMinor };
 }
 
 export async function createOrder(
@@ -76,6 +201,33 @@ export async function createOrder(
       "PICKUP_MODE_UNSUPPORTED",
       "Only HUB pickupMode is supported",
     );
+  }
+
+  if (input.items !== undefined && input.restaurantId === undefined) {
+    throw new DomainError(
+      "INVALID_ITEMS",
+      "restaurantId is required when items are specified",
+    );
+  }
+
+  let resolvedRestaurantName: string | null = null;
+  let storedRestaurantId: string | null = input.restaurantId ?? null;
+  let itemsSnapshot: OrderItemSnapshot[] | undefined;
+  let totalMinor: number | undefined;
+
+  if (input.restaurantId !== undefined) {
+    const restaurant = await deps.swiggy.getRestaurant(input.restaurantId);
+    resolvedRestaurantName = restaurant.name;
+    storedRestaurantId = restaurant.id;
+    if (input.items !== undefined) {
+      const validated = buildValidatedSnapshot(
+        input.items,
+        restaurant.items,
+        restaurant.id,
+      );
+      itemsSnapshot = validated.itemsSnapshot;
+      totalMinor = validated.totalMinor;
+    }
   }
 
   const hub = await deps.prisma.hub.findUnique({ where: { id: input.hubId } });
@@ -99,12 +251,15 @@ export async function createOrder(
   await bookSlotCapacity(deps.redis, deps.prisma, slot.id, slot.capacity);
 
   const orderId = `ord-${randomUUID()}`;
+  const swiggyRestaurantId = storedRestaurantId ?? "rest-1";
   try {
     const swiggyResult = await deps.swiggy.placeOrder({
       studentId,
-      restaurantId: input.restaurantId,
+      restaurantId: swiggyRestaurantId,
       hubId: hub.id,
       slotId: slot.id,
+      ...(itemsSnapshot !== undefined ? { items: itemsSnapshot } : {}),
+      ...(totalMinor !== undefined ? { totalMinor } : {}),
     });
 
     const now = deps.clock.now();
@@ -139,6 +294,14 @@ export async function createOrder(
             pickupMode: "HUB",
             status: confirmedStatus,
             swiggyOrderRef: swiggyResult.swiggyOrderRef,
+            restaurantId: storedRestaurantId,
+            ...(itemsSnapshot !== undefined
+              ? {
+                  itemsSnapshot:
+                    itemsSnapshot as unknown as Prisma.InputJsonValue,
+                }
+              : {}),
+            ...(totalMinor !== undefined ? { totalMinor } : {}),
             holdUntil,
             createdAt: now,
           },
@@ -193,7 +356,7 @@ export async function createOrder(
     });
     await safePublishGroupUpdated(bus, deps.logger, groupUpdate);
 
-    return toOrderDto(order);
+    return toOrderDto(order, { restaurantName: resolvedRestaurantName });
   } catch (err) {
     try {
       await decrSlotCounter(deps.redis, slot.id);
@@ -260,24 +423,40 @@ export async function cancelOrder(
     await safePublishGroupUpdated(bus, deps.logger, outcome.groupUpdate);
   }
 
-  return toOrderDto(updated);
+  const names = await resolveRestaurantNameMap(deps.swiggy);
+  return toOrderDto(updated, {
+    restaurantName: updated.restaurantId
+      ? (names.get(updated.restaurantId) ?? null)
+      : null,
+  });
 }
 
 export async function listOrdersForStudent(
   prisma: PrismaClient,
   studentId: string,
+  swiggy?: SwiggyPort,
 ): Promise<OrderDto[]> {
-  const rows = await prisma.order.findMany({
-    where: { studentId },
-    orderBy: { createdAt: "desc" },
-  });
-  return rows.map(toOrderDto);
+  const [rows, names] = await Promise.all([
+    prisma.order.findMany({
+      where: { studentId },
+      orderBy: { createdAt: "desc" },
+    }),
+    resolveRestaurantNameMap(swiggy),
+  ]);
+  return rows.map((row) =>
+    toOrderDto(row, {
+      restaurantName: row.restaurantId
+        ? (names.get(row.restaurantId) ?? null)
+        : null,
+    }),
+  );
 }
 
 export async function getOrderForSession(
   prisma: PrismaClient,
   orderId: string,
   session: DemoSession,
+  swiggy?: SwiggyPort,
 ): Promise<OrderDto> {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) {
@@ -286,5 +465,10 @@ export async function getOrderForSession(
   if (session.role === "student" && order.studentId !== session.studentId) {
     throw new DomainError("ORDER_NOT_FOUND", `Order "${orderId}" not found`);
   }
-  return toOrderDto(order);
+  const names = await resolveRestaurantNameMap(swiggy);
+  return toOrderDto(order, {
+    restaurantName: order.restaurantId
+      ? (names.get(order.restaurantId) ?? null)
+      : null,
+  });
 }

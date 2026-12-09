@@ -71,6 +71,19 @@ export function createApiRouter(deps: RouterDeps): Router {
   router.post("/auth/demo", createDemoAuthHandler(deps.config));
 
   router.get(
+    "/restaurants",
+    requireRole(deps.config, "student", "rider", "hub"),
+    async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const restaurants = await deps.swiggy.listRestaurants();
+        res.status(200).json(restaurants);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
     "/hubs",
     requireRole(deps.config, "student"),
     async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
@@ -112,7 +125,11 @@ export function createApiRouter(deps: RouterDeps): Router {
         if (!studentId) {
           throw new DomainError("UNAUTHENTICATED", "Student session required");
         }
-        const orders = await listOrdersForStudent(deps.prisma, studentId);
+        const orders = await listOrdersForStudent(
+          deps.prisma,
+          studentId,
+          deps.swiggy,
+        );
         res.status(200).json(orders);
       } catch (err) {
         next(err);
@@ -190,7 +207,12 @@ export function createApiRouter(deps: RouterDeps): Router {
           throw new DomainError("UNAUTHENTICATED", "Session required");
         }
         const orderId = String(req.params.id ?? "");
-        const order = await getOrderForSession(deps.prisma, orderId, session);
+        const order = await getOrderForSession(
+          deps.prisma,
+          orderId,
+          session,
+          deps.swiggy,
+        );
         res.status(200).json(order);
       } catch (err) {
         next(err);

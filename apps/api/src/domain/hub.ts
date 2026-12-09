@@ -101,5 +101,5 @@ export async function listHubOrders(prisma: PrismaClient): Promise<OrderDto[]> {
     where: { status: { in: ["REDIRECTED", "AT_HUB", "READY"] } },
     orderBy: { createdAt: "asc" },
   });
-  return rows.map(toOrderDto);
+  return rows.map((row) => toOrderDto(row));
 }

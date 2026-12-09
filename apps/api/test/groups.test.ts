@@ -129,7 +129,6 @@ describe("Groups & Student Orders API", () => {
         hubId: "hub-alpha",
         slotId: "slot-1",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-GR-1",
       })
       .expect(201);
 
@@ -140,7 +139,6 @@ describe("Groups & Student Orders API", () => {
         hubId: "hub-alpha",
         slotId: "slot-1",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-GR-2",
       })
       .expect(201);
 
@@ -151,7 +149,6 @@ describe("Groups & Student Orders API", () => {
         hubId: "hub-alpha",
         slotId: "slot-2",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-GR-3",
       })
       .expect(201);
 
@@ -184,7 +181,6 @@ describe("Groups & Student Orders API", () => {
         hubId: "hub-alpha",
         slotId: "slot-1",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-OPT-1",
       })
       .expect(201);
 
@@ -225,7 +221,6 @@ describe("Groups & Student Orders API", () => {
         hubId: "hub-alpha",
         slotId: "slot-1",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-ST-1",
       })
       .expect(201);
 
@@ -236,7 +231,6 @@ describe("Groups & Student Orders API", () => {
         hubId: "hub-alpha",
         slotId: "slot-2",
         pickupMode: "HUB",
-        swiggyOrderRef: "SWG-ST-2",
       })
       .expect(201);
 
@@ -283,7 +277,7 @@ describe("Groups & Student Orders API", () => {
     );
 
     const created = await Promise.all(
-      cookies.map((cookie, i) =>
+      cookies.map((cookie) =>
         request(app)
           .post("/orders")
           .set("Cookie", cookie)
@@ -291,7 +285,6 @@ describe("Groups & Student Orders API", () => {
             hubId: "hub-alpha",
             slotId: "slot-1",
             pickupMode: "HUB",
-            swiggyOrderRef: `SWG-CONC-${i}`,
           })
           .expect(201),
       ),
