@@ -23,7 +23,7 @@ import { LoginPage } from "./features/student/LoginPage.js";
 import { NewOrderPage } from "./features/student/NewOrderPage.js";
 import { StudentHomePage } from "./features/student/StudentHomePage.js";
 import { StudentOrdersPage } from "./features/student/StudentOrdersPage.js";
-import { StudentTrackingStubPage } from "./features/student/StudentStubs.js";
+import { StudentTrackingPage } from "./features/student/StudentTrackingPage.js";
 import { useCampusSocket } from "./lib/hooks.js";
 import {
   applyThemeMode,
@@ -144,7 +144,7 @@ function AppLayout() {
           path="/student/orders/:id"
           element={
             <RequireRole allowed={["student"]}>
-              <StudentTrackingStubPage />
+              <StudentTrackingPage />
             </RequireRole>
           }
         />

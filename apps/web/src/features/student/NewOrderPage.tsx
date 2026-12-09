@@ -192,7 +192,6 @@ export function NewOrderPage() {
       <div className="cd-stack">
         <h1>Order for pickup</h1>
         <CardSkeleton />
-        <CardSkeleton />
       </div>
     );
   }
@@ -202,7 +201,7 @@ export function NewOrderPage() {
       <div className="cd-stack">
         <h1>Order for pickup</h1>
         <Banner tone="danger" title="Could not load pickup options">
-          <div className="cd-row-between" style={{ flexWrap: "wrap" }}>
+          <div className="cd-row-between">
             <span>{baseError}</span>
             <Button variant="secondary" onClick={() => void reloadBase()}>
               Try again
