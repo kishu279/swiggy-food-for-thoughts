@@ -98,6 +98,21 @@ Rules:
 - `T-FB-02` 20 parallel feedback submissions for one order yield `1x 201` and `19x 409 FEEDBACK_EXISTS` (zero `500`)
 - `T-FB-03` feedback `note` never appears in captured logs or `/metrics/summary`
 
+**UI Redesign Part 1 — Order Content, Design System & Student UX (P8U1)**
+- `T-OC-01` order items server-side total, strict zod rejection of client prices, `404 RESTAURANT_NOT_FOUND`, all `400 INVALID_ITEMS` bounds, legacy itemless body compatibility, snapshot immutability on catalog edits, Swiggy failure counter/DB safety
+- `T-OC-02` `GET /orders/:id` includes restaurant/items/total and `redirect` details for owner only (`404` for another student)
+- `T-OC-03` student `GET /groups/:id` exposes anonymous counts and status only (zero other student/order IDs)
+- `T-OC-04` `POST /auth/logout` clears cookie and rejects subsequent authenticated requests with `401`
+- `U-UI-01` WCAG contrast check computed by parsing `tokens.css`: every declared text pair ≥ 4.5 and UI pair ≥ 3.0 in light & dark themes
+- `U-UI-02` `friendlyMessage()` covers every `ErrorCode` in `packages/shared` with no raw codes or HTTP status numbers
+- `U-UI-03` formatters (`en-IN` paise-to-rupees, campus timezone windows, countdown edge cases `<= 0`, `< 60`, `>= 3600`)
+- `U-UI-04` `ORDER_STATUS_META` covers every `OrderStatus` from `@campus-drop/shared`
+- `T-UI-03` Playwright: student login lands on `/student` with zero console errors and zero failed requests
+- `T-UI-04` Playwright: full new-order flow creates order with items and opens `/student/orders/:id` with matching restaurant & total
+- `T-UI-05` Playwright: disabled full slot + concurrent `SLOT_FULL` error refreshes slots, preserves cart items/total, and shows friendly message
+- `T-UI-06` Playwright: hub slot assign updates student tracking `StatusChip` live without reload
+- `T-UI-07` Playwright: DOM accessibility & zero horizontal overflow audit across all student pages
+
 **Simulation (P8)**
 - `T-SIM-01` same seed → byte-identical output
 - `T-SIM-02` changing only the seed changes the output but stays within the stated tolerance band
