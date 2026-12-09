@@ -80,19 +80,22 @@ textarea {
 
 .cd-shell {
   min-height: 100dvh;
+  max-width: 100%;
+  overflow-x: clip;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
 }
 
 .cd-topbar {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--cd-space-3);
-  padding: var(--cd-space-3) var(--cd-space-4);
+  gap: 6px;
+  min-width: 0;
+  padding: var(--cd-space-2) 10px;
   background: var(--cd-surface-raised);
   border-bottom: 1px solid var(--cd-border-subtle);
 }
@@ -100,35 +103,57 @@ textarea {
 .cd-brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--cd-space-2);
+  gap: 6px;
   color: var(--cd-primary);
   font-weight: 700;
-  font-size: 1.05rem;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  flex-shrink: 0;
   text-decoration: none;
 }
 
 .cd-topbar-actions {
   display: flex;
   align-items: center;
-  gap: var(--cd-space-2);
-  flex-wrap: wrap;
+  gap: 4px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.cd-topbar-actions .cd-btn-ghost {
+  min-width: var(--cd-touch-min);
+  padding: 0 8px;
+}
+
+.cd-topbar-actions .cd-chip {
+  padding: 3px 7px;
+  font-size: 0.74rem;
 }
 
 .cd-role-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 4px;
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 7px;
   border-radius: var(--cd-radius-pill);
   background: var(--cd-accent-soft);
   color: var(--cd-accent-text);
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 600;
+}
+
+.cd-logout-label {
+  display: none;
 }
 
 .cd-workspace {
   display: flex;
   min-height: 0;
+  min-width: 0;
 }
 
 .cd-sidebar {
@@ -137,11 +162,12 @@ textarea {
 
 .cd-main {
   flex: 1;
+  min-width: 0;
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
   padding: var(--cd-space-4);
-  padding-bottom: 88px;
+  padding-bottom: 104px;
 }
 
 .cd-bottom-nav {
@@ -211,6 +237,25 @@ textarea {
 }
 
 @media (min-width: 768px) {
+  .cd-topbar {
+    position: sticky;
+    top: 0;
+    padding: var(--cd-space-3) var(--cd-space-4);
+  }
+
+  .cd-topbar-actions {
+    gap: var(--cd-space-2);
+  }
+
+  .cd-role-badge {
+    max-width: none;
+    font-size: 0.8rem;
+  }
+
+  .cd-logout-label {
+    display: inline;
+  }
+
   .cd-sidebar {
     display: flex;
     flex-direction: column;

@@ -5,3 +5,6 @@ node_modules
 dist
 coverage
 *.tsbuildinfo
+docs/progress/screens/*.png
+test-results
+playwright-report

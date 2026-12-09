@@ -62,7 +62,7 @@ export function AppShell({
           {role && onLogout ? (
             <Button variant="ghost" onClick={onLogout} aria-label="Log out">
               <Icon name="logout" size={17} />
-              <span>Log out</span>
+              <span className="cd-logout-label">Log out</span>
             </Button>
           ) : null}
         </div>

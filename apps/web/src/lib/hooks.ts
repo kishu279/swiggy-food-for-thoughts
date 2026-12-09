@@ -117,6 +117,13 @@ export function useCampusSocket(
       setState("offline");
     });
 
+    const handleOffline = () => setState("offline");
+    const handleOnline = () => {
+      if (!socket.connected) setState("reconnecting");
+    };
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+
     const unsubOrder = subscribeOrderStatus(socket, (payload) => {
       handlersRef.current.onOrderStatus?.(payload);
     });
@@ -128,6 +135,8 @@ export function useCampusSocket(
     });
 
     return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
       unsubOrder();
       unsubGroup();
       unsubRisk();
