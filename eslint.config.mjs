@@ -76,6 +76,41 @@ export default tseslint.config(
     },
   },
   {
+    files: ["apps/web/**/*.ts", "apps/web/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            'MemberExpression[object.name="process"][property.name="env"]',
+          message:
+            "process.env is only allowed in apps/api/src/config.ts and apps/api/prisma.config.ts.",
+        },
+        {
+          selector:
+            'CallExpression[callee.object.name="console"][callee.property.name="log"]',
+          message: "Use pino logger instead of console.log outside scripts/.",
+        },
+        {
+          selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
+          message:
+            "dangerouslySetInnerHTML is forbidden in apps/web to prevent XSS.",
+        },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["*apps/api*", "**/api/**", "../api/**", "../../api/**"],
+              message: "apps/web cannot import from apps/api.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["packages/shared/**/*.ts"],
     rules: {
       "no-restricted-imports": [

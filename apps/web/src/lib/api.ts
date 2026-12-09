@@ -1,81 +1,50 @@
 import type {
   CreateFeedbackInput,
+  CreateOrderInput,
+  DemoRole,
   FeedbackDto,
-  GroupStatus,
+  GroupDto,
+  HealthDto,
+  HubDto,
   MetricsSummary,
-  OrderStatus,
+  OrderDto,
+  PickupQrDto,
+  Restaurant,
+  SlotDto,
 } from "@campus-drop/shared";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export type DemoRole = "student" | "rider" | "hub";
-
-export interface HubDto {
-  id: string;
-  name: string;
-  lat: number;
-  lng: number;
-  capacityPerSlot: number;
-}
-
-export interface SlotDto {
-  id: string;
-  hubId: string;
-  startsAt: string;
-  endsAt: string;
-  capacity: number;
-  booked: number;
-  remaining: number;
-}
-
-export interface OrderDto {
-  id: string;
-  studentId: string;
-  hubId: string;
-  slotId: string;
-  groupId: string | null;
-  riderId: string | null;
-  pickupMode: "HUB";
-  status: OrderStatus;
-  swiggyOrderRef: string;
-  holdUntil: string;
-  createdAt: string;
-}
-
-export interface GroupDto {
-  id: string;
-  hubId: string;
-  slotId: string;
-  status: GroupStatus;
-  memberCount: number;
-  optedInCount?: number;
-}
-
-export interface PickupQrDto {
-  token: string;
-  expiresAt: string;
-}
-
-export interface RiderGroupSummaryDto {
-  id: string;
-  hubId: string;
-  slotId: string;
-  status: GroupStatus;
-  memberCount: number;
-  riderOrderCount: number;
-  pendingArrivalCount: number;
-}
-
-export interface HealthDto {
-  ok: true;
-  demoControls: boolean;
-}
+export type {
+  CreateFeedbackInput,
+  CreateOrderInput,
+  DemoRole,
+  FeedbackDto,
+  GroupDto,
+  HealthDto,
+  HubDto,
+  MetricsSummary,
+  OrderDto,
+  PickupQrDto,
+  Restaurant,
+  SlotDto,
+};
 
 export interface RiskTickResultDto {
   skipped: boolean;
   failedCount: number;
   warnedCount: number;
   redirectedCount: number;
+}
+
+export interface RiderGroupSummaryDto {
+  id: string;
+  hubId: string;
+  slotId: string;
+  status: GroupDto["status"];
+  memberCount: number;
+  riderOrderCount: number;
+  pendingArrivalCount: number;
 }
 
 export class ApiClientError extends Error {
@@ -105,8 +74,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new ApiClientError(
       response.status,
-      body?.code ?? "HTTP_ERROR",
-      body?.message ?? `Request failed (${response.status})`,
+      body?.code ?? "INTERNAL",
+      body?.message ?? "Request failed",
     );
   }
 
@@ -129,38 +98,65 @@ export async function demoLogin(
   });
 }
 
-export async function fetchHubs(): Promise<HubDto[]> {
-  return request<HubDto[]>("/hubs");
+export async function demoLogout(): Promise<void> {
+  await request<null>("/auth/logout", { method: "POST" });
 }
 
-export async function fetchSlots(hubId: string): Promise<SlotDto[]> {
-  return request<SlotDto[]>(`/slots?hubId=${encodeURIComponent(hubId)}`);
+export async function fetchHubs(signal?: AbortSignal): Promise<HubDto[]> {
+  return request<HubDto[]>("/hubs", signal ? { signal } : undefined);
 }
 
-export async function fetchOrders(): Promise<OrderDto[]> {
-  return request<OrderDto[]>("/orders");
+export async function fetchSlots(
+  hubId: string,
+  signal?: AbortSignal,
+): Promise<SlotDto[]> {
+  return request<SlotDto[]>(
+    `/slots?hubId=${encodeURIComponent(hubId)}`,
+    signal ? { signal } : undefined,
+  );
 }
 
-export async function fetchOrder(orderId: string): Promise<OrderDto> {
-  return request<OrderDto>(`/orders/${encodeURIComponent(orderId)}`);
+export async function fetchRestaurants(
+  signal?: AbortSignal,
+): Promise<Restaurant[]> {
+  return request<Restaurant[]>("/restaurants", signal ? { signal } : undefined);
 }
 
-export async function createOrder(input: {
-  hubId: string;
-  slotId: string;
-  swiggyOrderRef: string;
-}): Promise<OrderDto> {
+export async function fetchOrders(signal?: AbortSignal): Promise<OrderDto[]> {
+  return request<OrderDto[]>("/orders", signal ? { signal } : undefined);
+}
+
+export async function fetchOrder(
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<OrderDto> {
+  return request<OrderDto>(
+    `/orders/${encodeURIComponent(orderId)}`,
+    signal ? { signal } : undefined,
+  );
+}
+
+export async function createOrder(input: CreateOrderInput): Promise<OrderDto> {
   return request<OrderDto>("/orders", {
     method: "POST",
-    body: JSON.stringify({
-      ...input,
-      pickupMode: "HUB",
-    }),
+    body: JSON.stringify(input),
   });
 }
 
-export async function fetchGroup(groupId: string): Promise<GroupDto> {
-  return request<GroupDto>(`/groups/${encodeURIComponent(groupId)}`);
+export async function cancelOrder(orderId: string): Promise<OrderDto> {
+  return request<OrderDto>(`/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: "POST",
+  });
+}
+
+export async function fetchGroup(
+  groupId: string,
+  signal?: AbortSignal,
+): Promise<GroupDto> {
+  return request<GroupDto>(
+    `/groups/${encodeURIComponent(groupId)}`,
+    signal ? { signal } : undefined,
+  );
 }
 
 export async function joinGroupTracking(
@@ -173,8 +169,14 @@ export async function joinGroupTracking(
   });
 }
 
-export async function fetchOrderQr(orderId: string): Promise<PickupQrDto> {
-  return request<PickupQrDto>(`/orders/${encodeURIComponent(orderId)}/qr`);
+export async function fetchOrderQr(
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<PickupQrDto> {
+  return request<PickupQrDto>(
+    `/orders/${encodeURIComponent(orderId)}/qr`,
+    signal ? { signal } : undefined,
+  );
 }
 
 export async function fetchRiderGroups(): Promise<RiderGroupSummaryDto[]> {
@@ -207,8 +209,8 @@ export async function scanHubToken(token: string): Promise<OrderDto> {
   });
 }
 
-export async function fetchHealth(): Promise<HealthDto> {
-  return request<HealthDto>("/health");
+export async function fetchHealth(signal?: AbortSignal): Promise<HealthDto> {
+  return request<HealthDto>("/health", signal ? { signal } : undefined);
 }
 
 export async function advanceDemoClock(
