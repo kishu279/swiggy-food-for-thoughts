@@ -78,6 +78,7 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | Method + path | Role | Purpose | Success | Errors |
 |---|---|---|---|---|
 | `POST /auth/demo` | any | Set role cookie | 204 | 400 |
+| `POST /auth/logout` | any | Clear session cookie | 204 | |
 | `GET /health` | any | Health & `demoControls` flag | 200 | |
 | `GET /restaurants` | student\|rider\|hub | List demo restaurant catalog | 200 | |
 | `GET /hubs` | student | List hubs | 200 | |

@@ -6,6 +6,7 @@ import {
   type CreateOrderInput,
   type OrderDto,
   type OrderItemSnapshot,
+  type OrderRedirectInfo,
   type OrderStatus,
 } from "@campus-drop/shared";
 import type { Prisma, PrismaClient } from "@prisma/client";
@@ -43,6 +44,8 @@ const MAX_DISTINCT_ITEMS = 8;
 const MAX_TOTAL_QTY = 20;
 const ItemsSnapshotArraySchema = z.array(OrderItemSnapshotSchema);
 
+export type OrderReadClient = PrismaClient | Prisma.TransactionClient;
+
 export interface OrderRowLike {
   id: string;
   studentId: string;
@@ -63,20 +66,29 @@ export interface OrderRowLike {
 
 export function toOrderDto(
   row: OrderRowLike,
-  resolved?: { restaurantName?: string | null },
+  resolved: {
+    restaurantName?: string | null;
+    hubName: string;
+    slotStartsAt: Date;
+    slotEndsAt: Date;
+    redirect: OrderRedirectInfo | null;
+  },
 ): OrderDto {
   const items =
     row.itemsSnapshot !== null
       ? ItemsSnapshotArraySchema.parse(row.itemsSnapshot)
       : [];
   const restaurantName =
-    resolved?.restaurantName !== undefined ? resolved.restaurantName : null;
+    resolved.restaurantName !== undefined ? resolved.restaurantName : null;
 
   return {
     id: row.id,
     studentId: row.studentId,
     hubId: row.hubId,
+    hubName: resolved.hubName,
     slotId: row.slotId,
+    slotStartsAt: resolved.slotStartsAt.toISOString(),
+    slotEndsAt: resolved.slotEndsAt.toISOString(),
     groupId: row.groupId,
     pickupMode: row.pickupMode,
     status: row.status,
@@ -85,11 +97,114 @@ export function toOrderDto(
     restaurantName,
     items,
     totalMinor: row.totalMinor,
+    redirect: resolved.redirect,
     holdUntil: row.holdUntil.toISOString(),
     createdAt: row.createdAt.toISOString(),
     readyAt: row.readyAt ? row.readyAt.toISOString() : null,
     pickedUpAt: row.pickedUpAt ? row.pickedUpAt.toISOString() : null,
   };
+}
+
+export async function buildOrderDtos(
+  db: OrderReadClient,
+  rows: readonly OrderRowLike[],
+  swiggy?: SwiggyPort,
+): Promise<OrderDto[]> {
+  if (rows.length === 0) {
+    return [];
+  }
+  const orderIds = rows.map((r) => r.id);
+  const [names, redirectRows] = await Promise.all([
+    resolveRestaurantNameMap(swiggy),
+    db.redirect.findMany({
+      where: { orderId: { in: orderIds } },
+      orderBy: { at: "desc" },
+    }),
+  ]);
+
+  const latestRedirectByOrder = new Map<
+    string,
+    (typeof redirectRows)[number]
+  >();
+  for (const r of redirectRows) {
+    if (!latestRedirectByOrder.has(r.orderId)) {
+      latestRedirectByOrder.set(r.orderId, r);
+    }
+  }
+
+  const hubIds = new Set<string>();
+  const slotIds = new Set<string>();
+  for (const row of rows) {
+    hubIds.add(row.hubId);
+    slotIds.add(row.slotId);
+    const redir = latestRedirectByOrder.get(row.id);
+    if (redir) {
+      hubIds.add(redir.fromHubId);
+      hubIds.add(redir.toHubId);
+      slotIds.add(redir.fromSlotId);
+      slotIds.add(redir.toSlotId);
+    }
+  }
+
+  const [hubs, slots] = await Promise.all([
+    db.hub.findMany({
+      where: { id: { in: Array.from(hubIds) } },
+      select: { id: true, name: true },
+    }),
+    db.slot.findMany({
+      where: { id: { in: Array.from(slotIds) } },
+      select: { id: true, startsAt: true, endsAt: true },
+    }),
+  ]);
+
+  const hubMap = new Map(hubs.map((h) => [h.id, h.name]));
+  const slotMap = new Map(slots.map((s) => [s.id, s]));
+
+  return rows.map((row) => {
+    const slot = slotMap.get(row.slotId);
+    if (!slot) {
+      throw new DomainError(
+        "SLOT_NOT_FOUND",
+        `Slot "${row.slotId}" not found for order "${row.id}"`,
+      );
+    }
+    const redir = latestRedirectByOrder.get(row.id);
+    const redirectInfo: OrderRedirectInfo | null = redir
+      ? {
+          fromHubName: hubMap.get(redir.fromHubId) ?? redir.fromHubId,
+          fromSlotStartsAt: (
+            slotMap.get(redir.fromSlotId)?.startsAt ?? slot.startsAt
+          ).toISOString(),
+          toHubName: hubMap.get(redir.toHubId) ?? redir.toHubId,
+          toSlotStartsAt: (
+            slotMap.get(redir.toSlotId)?.startsAt ?? slot.startsAt
+          ).toISOString(),
+          at: redir.at.toISOString(),
+        }
+      : null;
+
+    return toOrderDto(row, {
+      restaurantName: row.restaurantId
+        ? (names.get(row.restaurantId) ?? null)
+        : null,
+      hubName: hubMap.get(row.hubId) ?? row.hubId,
+      slotStartsAt: slot.startsAt,
+      slotEndsAt: slot.endsAt,
+      redirect: redirectInfo,
+    });
+  });
+}
+
+export async function buildOrderDto(
+  db: OrderReadClient,
+  row: OrderRowLike,
+  swiggy?: SwiggyPort,
+): Promise<OrderDto> {
+  const [dto] = await buildOrderDtos(db, [row], swiggy);
+  if (!dto) {
+    throw new DomainError("ORDER_NOT_FOUND", `Order "${row.id}" not found`);
+  }
+  return dto;
 }
 
 async function resolveRestaurantNameMap(
@@ -356,7 +471,13 @@ export async function createOrder(
     });
     await safePublishGroupUpdated(bus, deps.logger, groupUpdate);
 
-    return toOrderDto(order, { restaurantName: resolvedRestaurantName });
+    return toOrderDto(order, {
+      restaurantName: resolvedRestaurantName,
+      hubName: hub.name,
+      slotStartsAt: slot.startsAt,
+      slotEndsAt: slot.endsAt,
+      redirect: null,
+    });
   } catch (err) {
     try {
       await decrSlotCounter(deps.redis, slot.id);
@@ -423,12 +544,7 @@ export async function cancelOrder(
     await safePublishGroupUpdated(bus, deps.logger, outcome.groupUpdate);
   }
 
-  const names = await resolveRestaurantNameMap(deps.swiggy);
-  return toOrderDto(updated, {
-    restaurantName: updated.restaurantId
-      ? (names.get(updated.restaurantId) ?? null)
-      : null,
-  });
+  return buildOrderDto(deps.prisma, updated, deps.swiggy);
 }
 
 export async function listOrdersForStudent(
@@ -436,20 +552,11 @@ export async function listOrdersForStudent(
   studentId: string,
   swiggy?: SwiggyPort,
 ): Promise<OrderDto[]> {
-  const [rows, names] = await Promise.all([
-    prisma.order.findMany({
-      where: { studentId },
-      orderBy: { createdAt: "desc" },
-    }),
-    resolveRestaurantNameMap(swiggy),
-  ]);
-  return rows.map((row) =>
-    toOrderDto(row, {
-      restaurantName: row.restaurantId
-        ? (names.get(row.restaurantId) ?? null)
-        : null,
-    }),
-  );
+  const rows = await prisma.order.findMany({
+    where: { studentId },
+    orderBy: { createdAt: "desc" },
+  });
+  return buildOrderDtos(prisma, rows, swiggy);
 }
 
 export async function getOrderForSession(
@@ -465,10 +572,5 @@ export async function getOrderForSession(
   if (session.role === "student" && order.studentId !== session.studentId) {
     throw new DomainError("ORDER_NOT_FOUND", `Order "${orderId}" not found`);
   }
-  const names = await resolveRestaurantNameMap(swiggy);
-  return toOrderDto(order, {
-    restaurantName: order.restaurantId
-      ? (names.get(order.restaurantId) ?? null)
-      : null,
-  });
+  return buildOrderDto(prisma, order, swiggy);
 }

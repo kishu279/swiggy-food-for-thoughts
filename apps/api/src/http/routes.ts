@@ -41,6 +41,7 @@ import { type RiskMessageDrafter, runRiskTick } from "../risk/tick.js";
 import type { SwiggyPort } from "../swiggy/port.js";
 import {
   createDemoAuthHandler,
+  createLogoutHandler,
   requireRole,
   type AuthenticatedRequest,
 } from "./auth.js";
@@ -69,6 +70,7 @@ export function createApiRouter(deps: RouterDeps): Router {
   });
 
   router.post("/auth/demo", createDemoAuthHandler(deps.config));
+  router.post("/auth/logout", createLogoutHandler(deps.config));
 
   router.get(
     "/restaurants",
@@ -357,7 +359,7 @@ export function createApiRouter(deps: RouterDeps): Router {
     requireRole(deps.config, "hub"),
     async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
-        const orders = await listHubOrders(deps.prisma);
+        const orders = await listHubOrders(deps.prisma, deps.swiggy);
         res.status(200).json(orders);
       } catch (err) {
         next(err);
@@ -377,6 +379,7 @@ export function createApiRouter(deps: RouterDeps): Router {
             config: deps.config,
             clock: deps.clock,
             logger: deps.logger,
+            swiggy: deps.swiggy,
             ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
           },
           orderId,
@@ -400,6 +403,7 @@ export function createApiRouter(deps: RouterDeps): Router {
             config: deps.config,
             clock: deps.clock,
             logger: deps.logger,
+            swiggy: deps.swiggy,
             ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
           },
           input.token,
