@@ -1,0 +1,25 @@
+=== git branch / status / stash / log ===
+chore/p8-hygiene
+?? docs/progress/evidence/P8-preflight.txt
+2f5a5c9 docs(metrics): reconcile P7 test-id map
+e2d7e07 Merge branch 'phase/p8u1-student-ui' into develop
+5fbe4bd docs(ui): record P8U1 report, evidence and state
+2d08955 docs(ui): design doc, manifest and manual check
+5d29c28 test(ui): isolated seed, playwright smoke and screenshot manifest
+6247231 test(web): formatters, contrast, messages and status table
+71ff5e4 feat(web): student tracking, QR, redirect and feedback
+59317f0 feat(web): student home, new-order flow and orders list
+044a35f (P7 merge) is ancestor
+e2d7e07 (P8U1 merge) is ancestor
+=== ports 3101 / 4173 ===
+Ports 3101 and 4173 are free
+=== docker compose ps ===
+NAME                                  IMAGE                                                                                           COMMAND                  SERVICE    CREATED      STATUS                        PORTS
+swiggy-food-for-thoughts-postgres-1   postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73   "docker-entrypoint.s…"   postgres   5 days ago   Up About a minute (healthy)   127.0.0.1:5432->5432/tcp
+swiggy-food-for-thoughts-redis-1      redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe     "docker-entrypoint.s…"   redis      5 days ago   Up About a minute (healthy)   127.0.0.1:6379->6379/tcp
+=== prisma migrate status (dev DB) ===
+Datasource "db": PostgreSQL database "campus_drop", schema "public" at "localhost:5432"
+
+5 migrations found in prisma/migrations
+
+Database schema is up to date!
