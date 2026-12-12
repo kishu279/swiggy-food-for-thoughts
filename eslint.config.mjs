@@ -40,7 +40,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/api/src/domain/**/*.ts", "packages/shared/src/**/*.ts"],
+    files: [
+      "apps/api/src/domain/**/*.ts",
+      "apps/api/src/sim/**/*.ts",
+      "apps/api/src/rng.ts",
+      "packages/shared/src/**/*.ts",
+    ],
     rules: {
       "no-restricted-syntax": [
         "error",

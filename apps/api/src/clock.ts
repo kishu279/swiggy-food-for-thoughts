@@ -20,3 +20,19 @@ export class OffsetClock implements Clock {
     return this.now();
   }
 }
+
+export class SimClock implements Clock {
+  private currentMs: number;
+
+  constructor(initial: Date) {
+    this.currentMs = initial.getTime();
+  }
+
+  now(): Date {
+    return new Date(this.currentMs);
+  }
+
+  set(t: Date): void {
+    this.currentMs = t.getTime();
+  }
+}
