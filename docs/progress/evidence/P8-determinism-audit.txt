@@ -1,0 +1,42 @@
+P8 Determinism Audit (Domain + Prisma + Sim Controls)
+====================================================
+
+1. ID Generation (Injectable `IdGen`, default `uuidIdGen = { next: () => randomUUID() }`)
+- Orders (`ord-*`) & candidate Group (`grp-*`) in `apps/api/src/domain/orders.ts` (`createOrder`): uses `deps.idGen ?? uuidIdGen`; sim supplies `createSeededIdGen(seed)` returning deterministic `sim-<seed>-<seq>`.
+- MetricEvent (`me-*`) in `apps/api/src/domain/metrics.ts` (`recordMetric`): accepts `idGen: IdGen = uuidIdGen`; forwarded from `TransitionHooks.idGen`, `orders.ts`, and `redirect.ts`.
+- Redirect (`red-*`), target candidate Group (`grp-*`), and RiskEvent (`re-*`) in `apps/api/src/risk/redirect.ts` (`redirectOrder`): uses `deps.idGen ?? uuidIdGen`.
+- RiskEvent (`re-*`) in `apps/api/src/risk/tick.ts` (`runRiskTick`, all 4 creation sites): uses `deps.idGen ?? uuidIdGen`.
+- Feedback (`fb-*`) in `apps/api/src/domain/feedback.ts` (`submitFeedback`): uses `deps.idGen ?? uuidIdGen`.
+- `transition` callers forwarding `idGen` via `TransitionHooks`: `assignSlotBatch` (`dispatch/batch.ts`), `arriveAtHubForGroup` (`domain/rider.ts`), `markOrderReady` & `scanPickupToken` (`domain/hub.ts`), `cancelOrder` (`domain/orders.ts`), `runRiskTick` Pass 1 (`risk/tick.ts`), and `redirectOrder` (`risk/redirect.ts`).
+- Exempt non-output randomness (Scope C):
+  - Redis tick lock token (`lockToken = randomUUID()` in `risk/tick.ts`) and Redis lock TTL: ephemeral concurrency lock only; never persisted or emitted to report.
+  - Pickup token `nonce` (`randomBytes(16)` in `qr/token.ts`) when `markOrderReady` issues a `PickupToken`: never appears in `SimReport` or DB metrics/transitions; sim calls `applyTransition(pickup)` directly for pickups.
+
+2. Wall Time & Prisma `@default(now())`
+- Domain and sim code are ESLint-guarded against `Date.now()` and argument-less `new Date()` (`eslint.config.mjs`). All time comes from injected `Clock` (`SimClock` with `.set(t)` in simulation).
+- `Order.createdAt` (`@default(now())`): explicitly supplied as `now = deps.clock.now()` in `createOrder`.
+- `Group.firstAtHubAt`: explicitly written with `hooks.now` in `transitions.ts`.
+- `Order.readyAt` / `Order.pickedUpAt`: explicitly written with `hooks.now` in `transitions.ts`.
+- `Order.holdUntil` / `PickupToken.expiresAt` / `PickupToken.usedAt`: computed from deterministic slot timestamps + integer config minutes or `hooks.now` / `input.now`.
+- `RiskEvent.at` (`@default(now())`): explicitly supplied as `now`.
+- `Redirect.at` (`@default(now())`): explicitly supplied as `now`.
+- `Feedback.at` (`@default(now())`): explicitly supplied as `now`.
+- `MetricEvent.at` (`@default(now())`): explicitly supplied via `input.at` from `Clock` / `hooks.now`.
+- Setup inserts in sim (`Campus`, `Hub`, `Slot`): deterministic IDs (`hub-*`, `slot-*`) and fixed timestamps derived from `worldBaseDate`.
+
+3. `ORDER BY` Clauses & Tie-Breaking
+- `dispatch/batch.ts` (`assignSlotBatch`): `orderBy: [{ createdAt: "asc" }, { id: "asc" }]`
+- `domain/rider.ts` (`arriveAtHubForGroup`): `orderBy: [{ createdAt: "asc" }, { id: "asc" }]`
+- `domain/rider.ts` (`listGroupsForRider`): `orderBy: { id: "asc" }` (unique PK)
+- `domain/hub.ts` (`listHubOrders`): `orderBy: [{ createdAt: "asc" }, { id: "asc" }]`
+- `domain/orders.ts` (`buildOrderDtos` redirects): `orderBy: [{ at: "desc" }, { id: "desc" }]`
+- `domain/orders.ts` (`listOrdersForStudent`): `orderBy: [{ createdAt: "desc" }, { id: "desc" }]`
+- `domain/slots.ts` (`listSlotsForHub`): `orderBy: [{ startsAt: "asc" }, { id: "asc" }]`
+- `risk/tick.ts` (expired `READY`, active `READY`, candidate slots, qualifying groupmate, latest risk event): `[{ createdAt: "asc" }, { id: "asc" }]`, `[{ startsAt: "asc" }, { id: "asc" }]`, `[{ at: "desc" }, { id: "desc" }]`.
+- `risk/redirect.ts` (`pickRedirectTargets`): sorts by `(distanceKm, slotStartsAt, slotId)` (unique `slotId` total tie-break).
+- `http/routes.ts` (`/hubs`): `orderBy: { id: "asc" }`.
+- `domain/metrics.ts` (`getMetricsSummary`): uses keyed `groupBy` / `aggregate` totals, order-independent.
+
+4. Seeded PRNG & Single-Threaded Execution
+- `apps/api/src/rng.ts`: deterministic SplitMix32/Murmur-seeded PRNG deriving independent named streams (`world`, `behavior`, `tiebreak`) from integer seed.
+- `apps/api/src/sim/engine.ts`: strictly sequential `for ... of` / `await` loop with zero `Promise.all`, zero timers (`setInterval` not started), and zero socket/HTTP IO.

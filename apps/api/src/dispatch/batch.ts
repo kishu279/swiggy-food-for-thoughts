@@ -7,6 +7,7 @@ import {
 import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
 import type { Clock } from "../clock.js";
+import type { IdGen } from "../id-gen.js";
 import {
   noopEventBus,
   safePublishGroupUpdated,
@@ -59,6 +60,7 @@ export async function assignSlotBatch(
     clock: Clock;
     logger?: Logger;
     eventBus?: EventBus;
+    idGen?: IdGen;
   },
   slotId: string,
   riderId: string,
@@ -70,7 +72,7 @@ export async function assignSlotBatch(
 
   const confirmedOrders = await deps.prisma.order.findMany({
     where: { slotId, status: "CONFIRMED" },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, status: true },
   });
 
@@ -87,7 +89,7 @@ export async function assignSlotBatch(
           tx,
           { id: order.id, status: order.status },
           "assign",
-          { now },
+          { now, ...(deps.idGen ? { idGen: deps.idGen } : {}) },
           { riderId },
         );
         list.push(outcome);
