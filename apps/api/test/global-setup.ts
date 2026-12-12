@@ -91,4 +91,57 @@ export default async function setup(): Promise<void> {
     env: { ...process.env, DATABASE_URL: testDbUrl },
     stdio: "inherit",
   });
+
+  // Also bootstrap isolated simulation database & Redis index for T-SIM-* inside pnpm check
+  const simDbUrl =
+    process.env.SIM_DATABASE_URL ||
+    "postgresql://campus:campus_dev_only@localhost:5432/campus_drop_sim?schema=public";
+  const simParsed = new URL(simDbUrl);
+  const simDbName = simParsed.pathname.replace(/^\//, "");
+  if (!simDbName.endsWith("_sim")) {
+    throw new Error(
+      `Refusing to migrate non-sim database "${simDbName}" (must end with "_sim")`,
+    );
+  }
+  const e2eRedisUrl = process.env.E2E_REDIS_URL || "redis://localhost:6379/2";
+  const simRedisUrl = process.env.SIM_REDIS_URL || "redis://localhost:6379/3";
+  const e2eRedisDb = Number(
+    new URL(e2eRedisUrl).pathname.replace(/^\//, "") || "0",
+  );
+  const simRedisDb = Number(
+    new URL(simRedisUrl).pathname.replace(/^\//, "") || "0",
+  );
+  if (
+    simRedisDb === devRedisDb ||
+    simRedisDb === testRedisDb ||
+    simRedisDb === e2eRedisDb
+  ) {
+    throw new Error(
+      `Refusing sim setup: SIM_REDIS_URL DB index (${simRedisDb}) must differ from dev (${devRedisDb}), test (${testRedisDb}), and e2e (${e2eRedisDb})`,
+    );
+  }
+  process.env.SIM_DATABASE_URL = simDbUrl;
+  process.env.SIM_REDIS_URL = simRedisUrl;
+
+  const simAdminUrl = new URL(simDbUrl);
+  simAdminUrl.pathname = "/postgres";
+  const simClient = new pg.Client({ connectionString: simAdminUrl.toString() });
+  await simClient.connect();
+  try {
+    const exists = await simClient.query(
+      "SELECT 1 FROM pg_database WHERE datname = $1",
+      [simDbName],
+    );
+    if (exists.rowCount === 0) {
+      await simClient.query(`CREATE DATABASE "${simDbName}"`);
+    }
+  } finally {
+    await simClient.end();
+  }
+
+  execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
+    cwd: process.cwd(),
+    env: { ...process.env, DATABASE_URL: simDbUrl },
+    stdio: "inherit",
+  });
 }
