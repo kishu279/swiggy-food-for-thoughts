@@ -1,0 +1,15 @@
+P7 Test-ID Reconciliation Map (11 specified IDs across 9 Vitest test cases)
+Summary: 6 it() tests in apps/api/test/metrics.test.ts + 3 it() tests in apps/api/test/feedback.test.ts = 9 tests.
+T-MT-01, T-MT-02, and T-MT-03 share one combined lifecycle test case; all 11 IDs have explicit assertions.
+
+T-MT-01 -> apps/api/test/metrics.test.ts :: "T-MT-01 & T-MT-02 & T-MT-03 scripted N-order lifecycle yields exact pickup_success, failed_pickup, redirect_saved, and door_equivalent_stop counts" (asserts pickupCount == dbPickedUp after normal pickups, redirected pickup, failed pickup, and cancel; line 366)
+T-MT-02 -> apps/api/test/metrics.test.ts :: "T-MT-01 & T-MT-02 & T-MT-03 scripted N-order lifecycle yields exact pickup_success, failed_pickup, redirect_saved, and door_equivalent_stop counts" (asserts failedCount == dbFailed.length and failed_pickup dedupeKey row; lines 368-372)
+T-MT-03 -> apps/api/test/metrics.test.ts :: "T-MT-01 & T-MT-02 & T-MT-03 scripted N-order lifecycle yields exact pickup_success, failed_pickup, redirect_saved, and door_equivalent_stop counts" (asserts doorStopCount == dbPickedUp and redirectSavedCount == 1; lines 374-376)
+T-MT-04 -> apps/api/test/metrics.test.ts :: "T-MT-04 exactly-once metrics under concurrent scans, scan-vs-redirect race, and duplicate recordMetric calls" (lines 379-503)
+T-MT-05 -> apps/api/test/metrics.test.ts :: "T-MT-05 summary correctness on empty DB, hand-computed scenario, from/to filtering, and 400 invalid range" (lines 505-698)
+T-MT-06 -> apps/api/test/metrics.test.ts :: "T-MT-06 every distinct MetricEvent.type in full flow is in METRIC_TYPES and only domain/metrics.ts writes MetricEvent" (lines 700-756)
+T-MT-07 -> apps/api/test/metrics.test.ts :: "T-MT-07 rolled-back transaction leaves zero MetricEvent rows" (lines 758-778)
+T-MT-08 -> apps/api/test/metrics.test.ts :: "T-MT-08 rider_wait_seconds written once per group from Clock timestamps; second READY member writes nothing" (lines 780-824)
+T-FB-01 -> apps/api/test/feedback.test.ts :: "T-FB-01 feedback validation, ownership, state guard, happy path (201), and duplicate 409 FEEDBACK_EXISTS" (lines 215-287)
+T-FB-02 -> apps/api/test/feedback.test.ts :: "T-FB-02 20 parallel feedback submissions for one order yield 1x 201 and 19x 409 FEEDBACK_EXISTS (never 500)" (lines 289-323)
+T-FB-03 -> apps/api/test/feedback.test.ts :: "T-FB-03 feedback note never appears in captured pino logs or GET /metrics/summary response" (lines 325-352)
