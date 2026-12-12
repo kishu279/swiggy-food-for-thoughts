@@ -18,7 +18,11 @@
     "ui:seed": "tsx scripts/ui-seed.ts",
     "ui:dev": "tsx scripts/ui-dev.ts",
     "ui:shots": "tsx scripts/ui-shots.ts",
-    "ui:test": "tsx scripts/ui-test.ts"
+    "ui:test": "tsx scripts/ui-test.ts",
+    "sim": "tsx scripts/simulate.ts --seed 42 --scenario all",
+    "sim:calibrate": "tsx scripts/calibrate.ts",
+    "impact": "tsx scripts/impact.ts",
+    "impact:check": "tsx scripts/impact.ts --check"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

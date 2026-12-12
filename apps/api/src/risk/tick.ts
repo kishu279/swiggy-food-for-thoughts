@@ -260,36 +260,57 @@ export async function runRiskTick(
       capacity: s.capacity,
     }));
 
-    for (const order of readyOrders) {
-      const [priorOrders, priorFailedPickups] = await Promise.all([
-        deps.prisma.order.count({
-          where: {
-            studentId: order.studentId,
-            id: { not: order.id },
-            status: { in: ["PICKED_UP", "CANCELLED", "FAILED_PICKUP"] },
-          },
-        }),
-        deps.prisma.order.count({
-          where: {
-            studentId: order.studentId,
-            id: { not: order.id },
-            status: "FAILED_PICKUP",
-          },
-        }),
-      ]);
+    const priorStatsByStudent = new Map<
+      string,
+      { total: number; failed: number }
+    >();
+    if (readyOrders.length > 0) {
+      const studentIds = Array.from(
+        new Set(readyOrders.map((o) => o.studentId)),
+      );
+      const historyRows = await deps.prisma.order.groupBy({
+        by: ["studentId", "status"],
+        where: {
+          studentId: { in: studentIds },
+          status: { in: ["PICKED_UP", "CANCELLED", "FAILED_PICKUP"] },
+        },
+        _count: { _all: true },
+      });
+      for (const row of historyRows) {
+        const entry = priorStatsByStudent.get(row.studentId) ?? {
+          total: 0,
+          failed: 0,
+        };
+        entry.total += row._count._all;
+        if (row.status === "FAILED_PICKUP") {
+          entry.failed += row._count._all;
+        }
+        priorStatsByStudent.set(row.studentId, entry);
+      }
+    }
 
-      let slotBooked = 0;
-      try {
-        await ensureSlotCounter(deps.redis, deps.prisma, order.slotId);
-        const raw = await deps.redis.get(slotBookedKey(order.slotId));
-        slotBooked = Math.max(0, Number(raw ?? "0"));
-      } catch {
-        slotBooked = await deps.prisma.order.count({
-          where: {
-            slotId: order.slotId,
-            status: { in: [...CAPACITY_STATUSES] },
-          },
-        });
+    const slotBookedCache = new Map<string, number>();
+
+    for (const order of readyOrders) {
+      const history = priorStatsByStudent.get(order.studentId);
+      const priorOrders = history?.total ?? 0;
+      const priorFailedPickups = history?.failed ?? 0;
+
+      let slotBooked = slotBookedCache.get(order.slotId);
+      if (slotBooked === undefined) {
+        try {
+          await ensureSlotCounter(deps.redis, deps.prisma, order.slotId);
+          const raw = await deps.redis.get(slotBookedKey(order.slotId));
+          slotBooked = Math.max(0, Number(raw ?? "0"));
+        } catch {
+          slotBooked = await deps.prisma.order.count({
+            where: {
+              slotId: order.slotId,
+              status: { in: [...CAPACITY_STATUSES] },
+            },
+          });
+        }
+        slotBookedCache.set(order.slotId, slotBooked);
       }
 
       const { risk, factors } = scoreRisk(
@@ -395,6 +416,8 @@ export async function runRiskTick(
         );
 
         if (redirectResult.outcome === "REDIRECTED") {
+          slotBookedCache.delete(order.slotId);
+          slotBookedCache.delete(redirectResult.target.slotId);
           redirectedCount++;
           continue;
         }

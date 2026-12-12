@@ -21,6 +21,12 @@ import { haversineKm } from "../risk/redirect.js";
 import { runRiskTick } from "../risk/tick.js";
 import { MockSwiggyAdapter } from "../swiggy/mock.js";
 import { assertSimInvariants } from "./invariants.js";
+import {
+  assertSimIsolation,
+  extractPostgresDbName,
+  extractRedisDbIndex,
+  type SimIsolationInput,
+} from "./isolation.js";
 import { SIM_MODEL, type SimModelSpec } from "./model.js";
 import {
   SIM_BASE_EPOCH_MS,
@@ -29,45 +35,12 @@ import {
   type SimWorld,
 } from "./world.js";
 
-export interface SimIsolationInput {
-  databaseUrl: string;
-  redisUrl: string;
-  forbiddenRedisIndexes: readonly number[];
-}
-
-export function extractPostgresDbName(databaseUrl: string): string {
-  const parsed = new URL(databaseUrl);
-  return parsed.pathname.replace(/^\//, "");
-}
-
-export function extractRedisDbIndex(redisUrl: string): number {
-  const parsed = new URL(redisUrl);
-  const raw = parsed.pathname.replace(/^\//, "");
-  const index = raw === "" ? 0 : Number(raw);
-  if (!Number.isInteger(index) || index < 0) {
-    throw new Error(`Invalid Redis logical DB index in "${redisUrl}"`);
-  }
-  return index;
-}
-
-export function assertSimIsolation(input: SimIsolationInput): {
-  dbName: string;
-  redisDbIndex: number;
-} {
-  const dbName = extractPostgresDbName(input.databaseUrl);
-  if (!dbName.endsWith("_sim")) {
-    throw new Error(
-      `Refusing simulation on database "${dbName}": SIM_DATABASE_URL database name must end with "_sim"`,
-    );
-  }
-  const redisDbIndex = extractRedisDbIndex(input.redisUrl);
-  if (input.forbiddenRedisIndexes.includes(redisDbIndex)) {
-    throw new Error(
-      `Refusing simulation on Redis DB index ${redisDbIndex}: conflicts with dev/test/e2e index (${input.forbiddenRedisIndexes.join(", ")})`,
-    );
-  }
-  return { dbName, redisDbIndex };
-}
+export {
+  assertSimIsolation,
+  extractPostgresDbName,
+  extractRedisDbIndex,
+  type SimIsolationInput,
+};
 
 export function makeSimAppConfig(
   databaseUrl: string,
@@ -260,7 +233,8 @@ export async function runDbScenario(
   let nextSchedPtr = 0;
 
   const trackedByOrderId = new Map<string, TrackedOrder>();
-  const pendingRedirectsProcessed = new Set<string>();
+  const terminalOrderIds = new Set<string>();
+  const processedRedirectIds = new Set<string>();
   const redirectArriveByMin = new Map<
     number,
     Array<{ groupId: string; riderId: string; targetSlotId: string }>
@@ -276,7 +250,7 @@ export async function runDbScenario(
     1,
     model.pFollowRedirect.value * world.pFollowMultiplier,
   );
-  const maxDayDrainMin = world.days * 1440 + 240;
+  const maxDayDrainMin = world.days * 1440 + 360;
 
   let currentMin = allScheduledMins[0] ?? 0;
 
@@ -363,16 +337,11 @@ export async function runDbScenario(
     const assignSlots = slotsByAssignMin.get(currentMin);
     if (assignSlots && assignSlots.length > 0) {
       for (const slot of assignSlots) {
-        const confirmedCount = await prisma.order.count({
-          where: { slotId: slot.id, status: "CONFIRMED" },
-        });
-        if (confirmedCount > 0) {
-          await assignSlotBatch(
-            { prisma, clock, logger, idGen },
-            slot.id,
-            `r-${slot.hubId}-${slot.id}`,
-          );
-        }
+        await assignSlotBatch(
+          { prisma, clock, logger, idGen },
+          slot.id,
+          `r-${slot.hubId}-${slot.id}`,
+        );
       }
     }
 
@@ -430,25 +399,9 @@ export async function runDbScenario(
       }
     }
 
-    // Check active non-terminal order count before deciding whether to run tick
-    const nonTerminalCount = await prisma.order.count({
-      where: {
-        status: {
-          in: [
-            "CREATED",
-            "CONFIRMED",
-            "ASSIGNED",
-            "AT_HUB",
-            "READY",
-            "REDIRECTED",
-          ],
-        },
-      },
-    });
-
-    if (nonTerminalCount > 0) {
-      // 4. Risk tick every simulated minute when active orders exist
-      await runRiskTick(
+    if (terminalOrderIds.size < trackedByOrderId.size) {
+      // 4. Risk tick every simulated minute when open orders exist
+      const tickRes = await runRiskTick(
         {
           prisma,
           redis,
@@ -462,8 +415,18 @@ export async function runDbScenario(
         { scoring: input.scoring },
       );
 
+      if (tickRes.failedCount > 0) {
+        const failedNow = await prisma.order.findMany({
+          where: { status: "FAILED_PICKUP" },
+          select: { id: true },
+        });
+        for (const f of failedNow) {
+          terminalOrderIds.add(f.id);
+        }
+      }
+
       // 5. Handle newly REDIRECTED orders
-      if (input.scoring) {
+      if (tickRes.redirectedCount > 0) {
         const redirectedOrders = await prisma.order.findMany({
           where: { status: "REDIRECTED" },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -476,10 +439,16 @@ export async function runDbScenario(
           },
         });
         for (const ord of redirectedOrders) {
-          if (pendingRedirectsProcessed.has(ord.id)) {
+          const latestRed = await prisma.redirect.findFirst({
+            where: { orderId: ord.id },
+            orderBy: [{ at: "desc" }, { id: "desc" }],
+            select: { id: true, at: true },
+          });
+          if (!latestRed || processedRedirectIds.has(latestRed.id)) {
             continue;
           }
-          pendingRedirectsProcessed.add(ord.id);
+          processedRedirectIds.add(latestRed.id);
+
           const tracked = trackedByOrderId.get(ord.id);
           const targetSlot = slotById.get(ord.slotId);
           const targetHub = hubMap.get(ord.hubId);
@@ -493,12 +462,7 @@ export async function runDbScenario(
             continue;
           }
 
-          const latestRed = await prisma.redirect.findFirst({
-            where: { orderId: ord.id },
-            orderBy: [{ at: "desc" }, { id: "desc" }],
-            select: { at: true },
-          });
-          const redirectedAtMs = latestRed?.at.getTime() ?? simNow.getTime();
+          const redirectedAtMs = latestRed.at.getTime();
           const walkKm = haversineKm(
             tracked.origHubLat,
             tracked.origHubLng,
@@ -566,16 +530,23 @@ export async function runDbScenario(
       }
 
       // 6. Student arrivals: READY orders with effectiveArrival <= now -> PICKED_UP
-      const readyNowOrders = await prisma.order.findMany({
-        where: { status: "READY" },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: { id: true, status: true },
-      });
       const simNowMs = simNow.getTime();
-      for (const ord of readyNowOrders) {
-        const tracked = trackedByOrderId.get(ord.id);
-        if (!tracked) continue;
-        if (tracked.effectiveArrivalMs <= simNowMs) {
+      const eligibleIds: string[] = [];
+      for (const [id, tracked] of trackedByOrderId) {
+        if (
+          !terminalOrderIds.has(id) &&
+          tracked.effectiveArrivalMs <= simNowMs
+        ) {
+          eligibleIds.push(id);
+        }
+      }
+      if (eligibleIds.length > 0) {
+        const readyNowOrders = await prisma.order.findMany({
+          where: { id: { in: eligibleIds }, status: "READY" },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: { id: true },
+        });
+        for (const ord of readyNowOrders) {
           await withTransactionAndEvents(
             { prisma, logger },
             async (tx, afterCommit) => {
@@ -587,6 +558,7 @@ export async function runDbScenario(
               );
             },
           );
+          terminalOrderIds.add(ord.id);
         }
       }
     }
@@ -599,27 +571,13 @@ export async function runDbScenario(
       nextSchedPtr += 1;
     }
 
-    // Check remaining non-terminal orders
-    const remainingOpen = await prisma.order.count({
-      where: {
-        status: {
-          in: [
-            "CREATED",
-            "CONFIRMED",
-            "ASSIGNED",
-            "AT_HUB",
-            "READY",
-            "REDIRECTED",
-          ],
-        },
-      },
-    });
+    const hasOpenOrders = terminalOrderIds.size < trackedByOrderId.size;
     const hasPendingRedirect =
       scheduledRedirectActions > 0 &&
       ([...redirectArriveByMin.keys()].some((m) => m > currentMin) ||
         [...redirectReadyByMin.keys()].some((m) => m > currentMin));
 
-    if (remainingOpen === 0 && !hasPendingRedirect) {
+    if (!hasOpenOrders && !hasPendingRedirect) {
       if (nextSchedPtr >= allScheduledMins.length) {
         break;
       }

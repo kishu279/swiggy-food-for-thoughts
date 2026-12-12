@@ -132,4 +132,23 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: [
+      "scripts/simulate.ts",
+      "scripts/calibrate.ts",
+      "scripts/impact.ts",
+      "scripts/impact-core.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            'MemberExpression[object.name="process"][property.name="env"]',
+          message:
+            "P8 scripts must read env only via scripts/sim-env.ts (process.env forbidden here).",
+        },
+      ],
+    },
+  },
 );
