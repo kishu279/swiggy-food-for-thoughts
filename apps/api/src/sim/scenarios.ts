@@ -51,8 +51,9 @@ function round6(value: number): number {
 export function runBaselineDoorScenario(
   world: SimWorld,
   model: SimModelSpec = SIM_MODEL,
+  doorAccessFailProb: number = model.doorAccessFailProb.value,
 ): DoorBaselineMetrics {
-  const { f0, d } = model.doorBaseline.value;
+  const { d } = model.doorBaseline.value;
   let pickedUp = 0;
   let failedPickup = 0;
 
@@ -60,7 +61,8 @@ export function runBaselineDoorScenario(
   const dayFailed = Array.from({ length: world.days }, () => 0);
 
   for (const ord of world.orders) {
-    if (ord.doorFailDraw < f0) {
+    // Student lateness is NOT a door failure (the rider can call); order fails on access failure OR no-show.
+    if (ord.doorFailDraw < doorAccessFailProb || ord.noShow) {
       failedPickup += 1;
       dayFailed[ord.day] = (dayFailed[ord.day] ?? 0) + 1;
     } else {
@@ -78,7 +80,7 @@ export function runBaselineDoorScenario(
 
   return {
     kind: "MODEL",
-    note: "Parametric door baseline (ASSUMPTION f0, d from docs/05; no domain simulation)",
+    note: `Parametric door baseline (doorAccessFailProb=${doorAccessFailProb} OR latent noShow; student lateness excluded; d=${d} from docs/05)`,
     orders_attempted: created,
     lost_orders: 0,
     created,

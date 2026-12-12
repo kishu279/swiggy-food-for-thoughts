@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 export type EvidenceTag = "ASSUMPTION" | "MEASURED" | "BENCHMARK" | "SIMULATED";
@@ -31,7 +31,6 @@ export interface ArrivalMixSpec {
 }
 
 export interface DoorBaselineInputs {
-  readonly f0: number;
   readonly d: number;
 }
 
@@ -59,6 +58,7 @@ export interface SimModelSpec {
   readonly pFollowRedirect: TaggedParam<number>;
   readonly optInShare: TaggedParam<number>;
   readonly peakSkewShare: TaggedParam<number>;
+  readonly doorAccessFailProb: TaggedParam<number>;
   readonly hubs: readonly TaggedParam<SimHubSpec>[];
   readonly doorBaseline: TaggedParam<DoorBaselineInputs>;
 }
@@ -67,6 +67,66 @@ const DEFAULT_DOCS_05_PATH = resolve(
   import.meta.dirname,
   "../../../../docs/05-impact-model.md",
 );
+const DEFAULT_EVIDENCE_PATH = resolve(
+  import.meta.dirname,
+  "../../../../docs/evidence.md",
+);
+
+export const DEFAULT_DOOR_ACCESS_FAIL_PROB = 0.04;
+
+export function solveDoorAccessFromMeasuredF0(
+  measuredF0: number,
+  noShowFloor: number,
+): number {
+  const denom = 1 - noShowFloor;
+  if (denom <= 0) {
+    throw new Error("Cannot solve p_access when noShowFloor >= 1");
+  }
+  const raw = 1 - (1 - measuredF0) / denom;
+  return Math.max(0, Math.min(1, raw));
+}
+
+export function readMeasuredDoorF0FromEvidence(
+  evidencePath: string = DEFAULT_EVIDENCE_PATH,
+): { value: number; source: string; n: number } | null {
+  if (!existsSync(evidencePath)) {
+    return null;
+  }
+  const markdown = readFileSync(evidencePath, "utf8");
+  for (const rawLine of markdown.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith("|")) continue;
+    const cells = line
+      .split("|")
+      .slice(1, -1)
+      .map((c) => c.trim());
+    if (cells.length < 5) continue;
+    const inputName = (cells[0] ?? "").toLowerCase();
+    const valStr = cells[1] ?? "";
+    const tag = (cells[2] ?? "").toUpperCase();
+    const source = cells[3] ?? "";
+    const nStr = cells[4] ?? "";
+    if (
+      (inputName.includes("f0") || inputName.includes("handoff problem")) &&
+      tag === "MEASURED" &&
+      valStr !== ""
+    ) {
+      const val = Number(valStr.replace(/,/g, ""));
+      const n = Number(nStr);
+      if (
+        Number.isFinite(val) &&
+        val >= 0 &&
+        val <= 1 &&
+        source.length > 0 &&
+        Number.isInteger(n) &&
+        n > 0
+      ) {
+        return { value: val, source, n };
+      }
+    }
+  }
+  return null;
+}
 
 export function readDoorBaselineFromDocs05(
   docsPath: string = DEFAULT_DOCS_05_PATH,
@@ -77,22 +137,38 @@ export function readDoorBaselineFromDocs05(
     throw new Error(`Could not find fenced JSON block in ${docsPath}`);
   }
   const parsed = JSON.parse(jsonMatch[1]) as {
-    f0?: unknown;
     d?: unknown;
   };
-  if (
-    typeof parsed.f0 !== "number" ||
-    !Number.isFinite(parsed.f0) ||
-    typeof parsed.d !== "number" ||
-    !Number.isFinite(parsed.d)
-  ) {
-    throw new Error(`Invalid f0 or d in ${docsPath} JSON block`);
+  if (typeof parsed.d !== "number" || !Number.isFinite(parsed.d)) {
+    throw new Error(`Invalid d in ${docsPath} JSON block`);
   }
-  return { f0: parsed.f0, d: parsed.d };
+  return { d: parsed.d };
 }
 
 function createSimModel(): SimModelSpec {
   const door = readDoorBaselineFromDocs05();
+  const reliableShare = 0.8;
+  const reliableNoShowProb = 0.02;
+  const unreliableNoShowProb = 0.25;
+  const noShowFloor =
+    reliableShare * reliableNoShowProb +
+    (1 - reliableShare) * unreliableNoShowProb;
+
+  const measuredDoorF0 = readMeasuredDoorF0FromEvidence();
+  const doorAccessParam: TaggedParam<number> = measuredDoorF0
+    ? {
+        value: solveDoorAccessFromMeasuredF0(measuredDoorF0.value, noShowFloor),
+        tag: "MEASURED",
+        source: `Solved p_access = 1 - (1 - f0)/(1 - ${noShowFloor.toFixed(4)}) from docs/evidence.md (${measuredDoorF0.source})`,
+        n: measuredDoorF0.n,
+      }
+    : {
+        value: DEFAULT_DOOR_ACCESS_FAIL_PROB,
+        tag: "ASSUMPTION",
+        source:
+          "share of door deliveries that fail because the rider cannot find or enter; to be MEASURED from the interviews and survey. Chosen before seeing any result and is arbitrary; the break-even sweep is the real finding. Student lateness is NOT a door failure (rider can call the student).",
+      };
+
   const spec: SimModelSpec = {
     students: {
       value: 400,
@@ -164,17 +240,17 @@ function createSimModel(): SimModelSpec {
         "Maximum next-slot retries at same hub before an order counts as lost",
     },
     reliableShare: {
-      value: 0.8,
+      value: reliableShare,
       tag: "ASSUMPTION",
       source: "Share of reliable students in campus population",
     },
     reliableNoShowProb: {
-      value: 0.02,
+      value: reliableNoShowProb,
       tag: "ASSUMPTION",
       source: "Latent no-show probability for reliable students",
     },
     unreliableNoShowProb: {
-      value: 0.25,
+      value: unreliableNoShowProb,
       tag: "ASSUMPTION",
       source: "Latent no-show probability for unreliable students",
     },
@@ -226,6 +302,7 @@ function createSimModel(): SimModelSpec {
       source:
         "Share of daily orders skewed into 3 lunch peak slots in peak-congestion",
     },
+    doorAccessFailProb: doorAccessParam,
     hubs: [
       {
         value: {
@@ -264,7 +341,8 @@ function createSimModel(): SimModelSpec {
     doorBaseline: {
       value: door,
       tag: "ASSUMPTION",
-      source: "Read from fenced JSON block in docs/05-impact-model.md §5",
+      source:
+        "Door rider minutes d from docs/05-impact-model.md §5 (f0 is simulated output: accessDraw < DOOR_ACCESS_FAIL_PROB OR noShow; student lateness is not a door failure)",
     },
   };
   return Object.freeze(spec);

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createLogger } from "../apps/api/src/logger.js";
 import { createRedisClient } from "../apps/api/src/redis/client.js";
@@ -7,6 +7,7 @@ import {
   type RiskParams,
 } from "../apps/api/src/risk/params.js";
 import { SIM_MODEL } from "../apps/api/src/sim/model.js";
+import { runBaselineDoorScenario } from "../apps/api/src/sim/scenarios.js";
 import { generateWorld, type SimWorld } from "../apps/api/src/sim/world.js";
 import { ensureSimInfraAndMigrate, resolveSimEnv } from "./sim-env.js";
 
@@ -30,8 +31,11 @@ interface SummaryStats {
   n: number;
   mean: number;
   sd: number;
+  se: number;
   ci95Low: number;
   ci95High: number;
+  tCi95Low: number;
+  tCi95High: number;
 }
 
 function round6(value: number): number {
@@ -45,19 +49,34 @@ function round2(value: number): number {
 function computeStats(values: readonly number[]): SummaryStats {
   const n = values.length;
   if (n === 0) {
-    return { n: 0, mean: 0, sd: 0, ci95Low: 0, ci95High: 0 };
+    return {
+      n: 0,
+      mean: 0,
+      sd: 0,
+      se: 0,
+      ci95Low: 0,
+      ci95High: 0,
+      tCi95Low: 0,
+      tCi95High: 0,
+    };
   }
   const mean = values.reduce((a, b) => a + b, 0) / n;
   const variance =
     n > 1 ? values.reduce((acc, v) => acc + (v - mean) ** 2, 0) / (n - 1) : 0;
   const sd = Math.sqrt(variance);
-  const margin = n > 0 ? 1.96 * (sd / Math.sqrt(n)) : 0;
+  const se = sd / Math.sqrt(n);
+  const margin = 1.96 * se;
+  const tCrit = n === 10 ? 2.262157 : n === 5 ? 2.776445 : 1.96;
+  const tMargin = tCrit * se;
   return {
     n,
     mean: round6(mean),
     sd: round6(sd),
+    se: round6(se),
     ci95Low: round6(mean - margin),
     ci95High: round6(mean + margin),
+    tCi95Low: round6(mean - tMargin),
+    tCi95High: round6(mean + tMargin),
   };
 }
 
@@ -83,7 +102,7 @@ function isOnGridEdge(cell: GridCell): boolean {
 }
 
 interface CalibrateCli {
-  mode: "all" | "calibration" | "sensitivity";
+  mode: "all" | "calibration" | "sensitivity" | "followup";
   tWarn?: number;
   tRedirect?: number;
 }
@@ -100,7 +119,8 @@ function parseCli(argv: readonly string[]): CalibrateCli {
       if (
         nextVal !== "all" &&
         nextVal !== "calibration" &&
-        nextVal !== "sensitivity"
+        nextVal !== "sensitivity" &&
+        nextVal !== "followup"
       ) {
         throw new Error(`Invalid --mode "${nextVal}"`);
       }
@@ -589,6 +609,259 @@ async function main(): Promise<void> {
       const sensElapsedSec = round2((performance.now() - sensStart) / 1000);
       process.stderr.write(
         `[calibrate] model sensitivity done in ${sensElapsedSec}s\n`,
+      );
+    }
+
+    if (cli.mode === "followup") {
+      const calibrationPath = resolve(evidenceDir, "P8-calibration.json");
+      const calRaw = JSON.parse(readFileSync(calibrationPath, "utf8")) as {
+        heldOut: {
+          noF4: {
+            perSeed: Array<{ seed: number; failedRate: number; b: number }>;
+            failedRate: SummaryStats;
+          };
+          defaults: {
+            perSeed: Array<{ seed: number; failedRate: number; b: number }>;
+            failedRate: SummaryStats;
+          };
+          chosen: {
+            perSeed: Array<{ seed: number; failedRate: number; b: number }>;
+            failedRate: SummaryStats;
+          };
+        };
+      };
+
+      const noF4PerSeed = calRaw.heldOut.noF4.perSeed;
+      const defaultPerSeed = calRaw.heldOut.defaults.perSeed;
+      const chosenPerSeed = calRaw.heldOut.chosen.perSeed;
+
+      // 1. Paired diff: chosen (0.20/0.85) minus defaults (0.35/0.65)
+      const chosenMinusDefaultDiffs = chosenPerSeed.map((row, idx) => ({
+        seed: row.seed,
+        chosenFailedRate: row.failedRate,
+        defaultFailedRate: defaultPerSeed[idx]!.failedRate,
+        diff: round6(row.failedRate - defaultPerSeed[idx]!.failedRate),
+      }));
+      const chosenMinusDefaultStats = computeStats(
+        chosenMinusDefaultDiffs.map((d) => d.diff),
+      );
+
+      // 2. Break-even sweep for DOOR_ACCESS_FAIL_PROB on held-out seeds
+      const heldWorlds = HELD_OUT_SEEDS.map((seed) =>
+        generateWorld({
+          seed,
+          students: SIM_MODEL.students.value,
+          days: SIM_MODEL.days.value,
+          model: SIM_MODEL,
+        }),
+      );
+      const pAccessGrid = [0, 0.02, 0.04, 0.06, 0.08, 0.12] as const;
+      const hubNoAiMean = calRaw.heldOut.noF4.failedRate.mean;
+      const hubF4DefaultMean = calRaw.heldOut.defaults.failedRate.mean;
+      const hubF4ChosenMean = calRaw.heldOut.chosen.failedRate.mean;
+
+      const breakevenRows: Array<{
+        pAccess: number;
+        doorMean: number;
+        doorSd: number;
+        hubNoAiMean: number;
+        hubF4DefaultMean: number;
+        hubF4ChosenMean: number;
+      }> = [];
+
+      for (const pAccess of pAccessGrid) {
+        const doorRates = heldWorlds.map(
+          (w) => runBaselineDoorScenario(w, SIM_MODEL, pAccess).failedRate,
+        );
+        const st = computeStats(doorRates);
+        breakevenRows.push({
+          pAccess,
+          doorMean: st.mean,
+          doorSd: st.sd,
+          hubNoAiMean,
+          hubF4DefaultMean,
+          hubF4ChosenMean,
+        });
+      }
+
+      const interpolateBreakEven = (target: number) => {
+        for (let i = 1; i < breakevenRows.length; i++) {
+          const a = breakevenRows[i - 1]!;
+          const b = breakevenRows[i]!;
+          if (
+            (a.doorMean <= target && b.doorMean >= target) ||
+            (a.doorMean >= target && b.doorMean <= target)
+          ) {
+            const span = b.doorMean - a.doorMean;
+            const frac = span === 0 ? 0 : (target - a.doorMean) / span;
+            return {
+              pAccess: round6(a.pAccess + frac * (b.pAccess - a.pAccess)),
+              bracket: [a.pAccess, b.pAccess],
+            };
+          }
+        }
+        return null;
+      };
+
+      const breakevenNoAi = interpolateBreakEven(hubNoAiMean);
+      const breakevenF4Default = interpolateBreakEven(hubF4DefaultMean);
+      const breakevenF4Chosen = interpolateBreakEven(hubF4ChosenMean);
+
+      const breakevenCsv = [
+        "pAccess,doorFailedRateMean,doorFailedRateSd,hubNoAiFailedRateMean,hubF4DefaultFailedRateMean,hubF4ChosenFailedRateMean,diffDoorMinusHubNoAi,diffDoorMinusF4Default,diffDoorMinusF4Chosen",
+        ...breakevenRows.map((r) =>
+          [
+            r.pAccess,
+            r.doorMean,
+            r.doorSd,
+            r.hubNoAiMean,
+            r.hubF4DefaultMean,
+            r.hubF4ChosenMean,
+            round6(r.doorMean - r.hubNoAiMean),
+            round6(r.doorMean - r.hubF4DefaultMean),
+            round6(r.doorMean - r.hubF4ChosenMean),
+          ].join(","),
+        ),
+      ];
+      writeFileSync(
+        resolve(evidenceDir, "P8-door-breakeven.csv"),
+        `${breakevenCsv.join("\n")}\n`,
+        "utf8",
+      );
+
+      // 3. Exploratory control scenario (NOT pre-registered): hub-longer-hold (+10 and +15 min, no scoring)
+      const controlExtras = [10, 15] as const;
+      const controlSummary: Array<{
+        variant: string;
+        holdExtraMin: number;
+        effectiveHoldMinPastSlotEnd: number;
+        failedRate: SummaryStats;
+        pairedVsNoAi: SummaryStats;
+        pairedVsF4Default: SummaryStats;
+        pairedVsF4Chosen: SummaryStats;
+        perSeed: Array<{
+          seed: number;
+          failedRate: number;
+          minusNoAi: number;
+          minusF4Default: number;
+          minusF4Chosen: number;
+        }>;
+      }> = [];
+
+      const holdCsvLines = [
+        "variant,holdExtraMin,effectiveHoldAfterSlotEndMin,seed,controlFailedRate,noAiFailedRate,f4DefaultFailedRate,f4ChosenFailedRate,diffVsNoAi,diffVsF4Default,diffVsF4Chosen",
+      ];
+
+      for (const extraMin of controlExtras) {
+        const rates: number[] = [];
+        const vsNoAi: number[] = [];
+        const vsDefault: number[] = [];
+        const vsChosen: number[] = [];
+        const perSeedRows: Array<{
+          seed: number;
+          failedRate: number;
+          minusNoAi: number;
+          minusF4Default: number;
+          minusF4Chosen: number;
+        }> = [];
+        const variant = `hub-longer-hold-+${extraMin}`;
+        const effHold = Math.min(
+          config.MAX_HOLD_MINUTES,
+          config.HOLD_MINUTES + extraMin,
+        );
+
+        for (let i = 0; i < HELD_OUT_SEEDS.length; i++) {
+          const seed = HELD_OUT_SEEDS[i]!;
+          const out = await runDbScenario({
+            prisma,
+            redis,
+            config,
+            logger,
+            world: heldWorlds[i]!,
+            scoring: false,
+            holdExtraMinutes: extraMin,
+            model: SIM_MODEL,
+          });
+          const noAiRate = noF4PerSeed[i]!.failedRate;
+          const defRate = defaultPerSeed[i]!.failedRate;
+          const chRate = chosenPerSeed[i]!.failedRate;
+          const dNo = round6(out.failedRate - noAiRate);
+          const dDef = round6(out.failedRate - defRate);
+          const dCh = round6(out.failedRate - chRate);
+          rates.push(out.failedRate);
+          vsNoAi.push(dNo);
+          vsDefault.push(dDef);
+          vsChosen.push(dCh);
+          perSeedRows.push({
+            seed,
+            failedRate: out.failedRate,
+            minusNoAi: dNo,
+            minusF4Default: dDef,
+            minusF4Chosen: dCh,
+          });
+          holdCsvLines.push(
+            [
+              variant,
+              extraMin,
+              effHold,
+              seed,
+              out.failedRate,
+              noAiRate,
+              defRate,
+              chRate,
+              dNo,
+              dDef,
+              dCh,
+            ].join(","),
+          );
+          process.stderr.write(
+            `[control] ${variant} seed=${seed} failed=${out.failedRate} vsDef=${dDef} vsChosen=${dCh}\n`,
+          );
+        }
+
+        controlSummary.push({
+          variant,
+          holdExtraMin: extraMin,
+          effectiveHoldMinPastSlotEnd: effHold,
+          failedRate: computeStats(rates),
+          pairedVsNoAi: computeStats(vsNoAi),
+          pairedVsF4Default: computeStats(vsDefault),
+          pairedVsF4Chosen: computeStats(vsChosen),
+          perSeed: perSeedRows,
+        });
+      }
+
+      writeFileSync(
+        resolve(evidenceDir, "P8-hold-control.csv"),
+        `${holdCsvLines.join("\n")}\n`,
+        "utf8",
+      );
+
+      const followupJson = {
+        chosenMinusDefaultsHeldOut: {
+          perSeed: chosenMinusDefaultDiffs,
+          stats: chosenMinusDefaultStats,
+        },
+        doorBreakeven: {
+          method:
+            "Piecewise linear interpolation across p_access in [0, 0.02, 0.04, 0.06, 0.08, 0.12] on held-out seeds 201..210",
+          rows: breakevenRows,
+          breakevenVsHubNoAi: breakevenNoAi,
+          breakevenVsF4Default: breakevenF4Default,
+          breakevenVsF4Chosen: breakevenF4Chosen,
+        },
+        exploratoryHoldControl: {
+          status: "EXPLORATORY (NOT PRE-REGISTERED)",
+          controls: controlSummary,
+        },
+      };
+      writeFileSync(
+        resolve(evidenceDir, "P8-followup-analysis.json"),
+        `${JSON.stringify(followupJson, null, 2)}\n`,
+        "utf8",
+      );
+      process.stderr.write(
+        `[followup] done: breakeven(no-ai)=${breakevenNoAi?.pAccess} breakeven(f4-def)=${breakevenF4Default?.pAccess} chosen-def=${chosenMinusDefaultStats.mean}\n`,
       );
     }
   } finally {

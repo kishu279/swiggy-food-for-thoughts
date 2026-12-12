@@ -10,10 +10,11 @@ import { createLogger } from "../src/logger.js";
 import { createRedisClient } from "../src/redis/client.js";
 import { DEFAULT_RISK_PARAMS } from "../src/risk/params.js";
 import { assertSimIsolation, makeSimAppConfig } from "../src/sim/engine.js";
-import { SIM_MODEL } from "../src/sim/model.js";
+import { SIM_MODEL, solveDoorAccessFromMeasuredF0 } from "../src/sim/model.js";
 import { buildSimReportJson } from "../src/sim/report.js";
 import {
   ALL_SCENARIOS,
+  runBaselineDoorScenario,
   runScenarios,
   type ScenarioMetrics,
 } from "../src/sim/scenarios.js";
@@ -440,5 +441,13 @@ describe("Simulation Engine, Determinism & Isolation", () => {
       "rider-tie",
     );
     expect(assignRes.assignedCount).toBe(2);
+
+    // Door baseline consistency: accessDraw < p_access OR latent noShow; solves p_access from measured f0
+    const worldDoor = generateWorld({ seed: 42, students: 60, days: 1 });
+    const d0 = runBaselineDoorScenario(worldDoor, SIM_MODEL, 0);
+    const d12 = runBaselineDoorScenario(worldDoor, SIM_MODEL, 0.12);
+    expect(d12.failedRate).toBeGreaterThanOrEqual(d0.failedRate);
+    const solved = solveDoorAccessFromMeasuredF0(0.10336, 0.066);
+    expect(solved).toBeCloseTo(0.04, 4);
   });
 });

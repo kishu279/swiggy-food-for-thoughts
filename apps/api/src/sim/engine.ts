@@ -164,13 +164,25 @@ export interface RunDbScenarioInput {
   scoring: boolean;
   riskParams?: RiskParams;
   model?: SimModelSpec;
+  holdExtraMinutes?: number;
 }
 
 export async function runDbScenario(
   input: RunDbScenarioInput,
 ): Promise<DbScenarioMetrics> {
   const model = input.model ?? SIM_MODEL;
-  const { prisma, redis, config, logger, world } = input;
+  const { prisma, redis, logger, world } = input;
+  const holdExtra = input.holdExtraMinutes ?? 0;
+  const config: AppConfig =
+    holdExtra > 0
+      ? Object.freeze({
+          ...input.config,
+          HOLD_MINUTES: Math.min(
+            input.config.MAX_HOLD_MINUTES,
+            input.config.HOLD_MINUTES + holdExtra,
+          ),
+        })
+      : input.config;
   await resetSimDatabaseAndRedis(prisma, redis, world);
 
   const swiggy = new MockSwiggyAdapter();
