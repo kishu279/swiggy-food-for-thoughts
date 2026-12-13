@@ -1,0 +1,389 @@
+{
+  "chosenMinusDefaultsHeldOut": {
+    "perSeed": [
+      {
+        "seed": 201,
+        "chosenFailedRate": 0.097674,
+        "defaultFailedRate": 0.097674,
+        "diff": 0
+      },
+      {
+        "seed": 202,
+        "chosenFailedRate": 0.081081,
+        "defaultFailedRate": 0.081081,
+        "diff": 0
+      },
+      {
+        "seed": 203,
+        "chosenFailedRate": 0.080569,
+        "defaultFailedRate": 0.082938,
+        "diff": -0.002369
+      },
+      {
+        "seed": 204,
+        "chosenFailedRate": 0.080605,
+        "defaultFailedRate": 0.080605,
+        "diff": 0
+      },
+      {
+        "seed": 205,
+        "chosenFailedRate": 0.105516,
+        "defaultFailedRate": 0.105516,
+        "diff": 0
+      },
+      {
+        "seed": 206,
+        "chosenFailedRate": 0.088578,
+        "defaultFailedRate": 0.090909,
+        "diff": -0.002331
+      },
+      {
+        "seed": 207,
+        "chosenFailedRate": 0.096774,
+        "defaultFailedRate": 0.104218,
+        "diff": -0.007444
+      },
+      {
+        "seed": 208,
+        "chosenFailedRate": 0.085366,
+        "defaultFailedRate": 0.085366,
+        "diff": 0
+      },
+      {
+        "seed": 209,
+        "chosenFailedRate": 0.125,
+        "defaultFailedRate": 0.125,
+        "diff": 0
+      },
+      {
+        "seed": 210,
+        "chosenFailedRate": 0.088167,
+        "defaultFailedRate": 0.088167,
+        "diff": 0
+      }
+    ],
+    "stats": {
+      "n": 10,
+      "mean": -0.001214,
+      "sd": 0.002397,
+      "se": 0.000758,
+      "ci95Low": -0.0027,
+      "ci95High": 0.000271,
+      "tCi95Low": -0.002929,
+      "tCi95High": 0.0005
+    }
+  },
+  "doorBreakeven": {
+    "method": "Piecewise linear interpolation across p_access in [0, 0.02, 0.04, 0.06, 0.08, 0.12] on held-out seeds 201..210",
+    "rows": [
+      {
+        "pAccess": 0,
+        "doorMean": 0.063558,
+        "doorSd": 0.009338,
+        "hubNoAiMean": 0.101399,
+        "hubF4DefaultMean": 0.094147,
+        "hubF4ChosenMean": 0.092933
+      },
+      {
+        "pAccess": 0.02,
+        "doorMean": 0.084216,
+        "doorSd": 0.009534,
+        "hubNoAiMean": 0.101399,
+        "hubF4DefaultMean": 0.094147,
+        "hubF4ChosenMean": 0.092933
+      },
+      {
+        "pAccess": 0.04,
+        "doorMean": 0.104,
+        "doorSd": 0.011885,
+        "hubNoAiMean": 0.101399,
+        "hubF4DefaultMean": 0.094147,
+        "hubF4ChosenMean": 0.092933
+      },
+      {
+        "pAccess": 0.06,
+        "doorMean": 0.122566,
+        "doorSd": 0.015094,
+        "hubNoAiMean": 0.101399,
+        "hubF4DefaultMean": 0.094147,
+        "hubF4ChosenMean": 0.092933
+      },
+      {
+        "pAccess": 0.08,
+        "doorMean": 0.139385,
+        "doorSd": 0.018107,
+        "hubNoAiMean": 0.101399,
+        "hubF4DefaultMean": 0.094147,
+        "hubF4ChosenMean": 0.092933
+      },
+      {
+        "pAccess": 0.12,
+        "doorMean": 0.176476,
+        "doorSd": 0.019631,
+        "hubNoAiMean": 0.101399,
+        "hubF4DefaultMean": 0.094147,
+        "hubF4ChosenMean": 0.092933
+      }
+    ],
+    "breakevenVsHubNoAi": {
+      "pAccess": 0.037371,
+      "bracket": [
+        0.02,
+        0.04
+      ]
+    },
+    "breakevenVsF4Default": {
+      "pAccess": 0.030039,
+      "bracket": [
+        0.02,
+        0.04
+      ]
+    },
+    "breakevenVsF4Chosen": {
+      "pAccess": 0.028812,
+      "bracket": [
+        0.02,
+        0.04
+      ]
+    }
+  },
+  "exploratoryHoldControl": {
+    "status": "EXPLORATORY (NOT PRE-REGISTERED)",
+    "controls": [
+      {
+        "variant": "hub-longer-hold-+10",
+        "holdExtraMin": 10,
+        "effectiveHoldMinPastSlotEnd": 25,
+        "failedRate": {
+          "n": 10,
+          "mean": 0.085062,
+          "sd": 0.013135,
+          "se": 0.004154,
+          "ci95Low": 0.076921,
+          "ci95High": 0.093203,
+          "tCi95Low": 0.075666,
+          "tCi95High": 0.094458
+        },
+        "pairedVsNoAi": {
+          "n": 10,
+          "mean": -0.016337,
+          "sd": 0.005651,
+          "se": 0.001787,
+          "ci95Low": -0.01984,
+          "ci95High": -0.012835,
+          "tCi95Low": -0.02038,
+          "tCi95High": -0.012295
+        },
+        "pairedVsF4Default": {
+          "n": 10,
+          "mean": -0.009086,
+          "sd": 0.003688,
+          "se": 0.001166,
+          "ci95Low": -0.011372,
+          "ci95High": -0.006799,
+          "tCi95Low": -0.011724,
+          "tCi95High": -0.006447
+        },
+        "pairedVsF4Chosen": {
+          "n": 10,
+          "mean": -0.007871,
+          "sd": 0.003339,
+          "se": 0.001056,
+          "ci95Low": -0.009941,
+          "ci95High": -0.005802,
+          "tCi95Low": -0.01026,
+          "tCi95High": -0.005482
+        },
+        "perSeed": [
+          {
+            "seed": 201,
+            "failedRate": 0.093023,
+            "minusNoAi": -0.016279,
+            "minusF4Default": -0.004651,
+            "minusF4Chosen": -0.004651
+          },
+          {
+            "seed": 202,
+            "failedRate": 0.072072,
+            "minusNoAi": -0.011261,
+            "minusF4Default": -0.009009,
+            "minusF4Chosen": -0.009009
+          },
+          {
+            "seed": 203,
+            "failedRate": 0.075829,
+            "minusNoAi": -0.011849,
+            "minusF4Default": -0.007109,
+            "minusF4Chosen": -0.00474
+          },
+          {
+            "seed": 204,
+            "failedRate": 0.073048,
+            "minusNoAi": -0.02267,
+            "minusF4Default": -0.007557,
+            "minusF4Chosen": -0.007557
+          },
+          {
+            "seed": 205,
+            "failedRate": 0.095923,
+            "minusNoAi": -0.016787,
+            "minusF4Default": -0.009593,
+            "minusF4Chosen": -0.009593
+          },
+          {
+            "seed": 206,
+            "failedRate": 0.074592,
+            "minusNoAi": -0.018648,
+            "minusF4Default": -0.016317,
+            "minusF4Chosen": -0.013986
+          },
+          {
+            "seed": 207,
+            "failedRate": 0.091811,
+            "minusNoAi": -0.022333,
+            "minusF4Default": -0.012407,
+            "minusF4Chosen": -0.004963
+          },
+          {
+            "seed": 208,
+            "failedRate": 0.078049,
+            "minusNoAi": -0.009756,
+            "minusF4Default": -0.007317,
+            "minusF4Chosen": -0.007317
+          },
+          {
+            "seed": 209,
+            "failedRate": 0.112745,
+            "minusNoAi": -0.02451,
+            "minusF4Default": -0.012255,
+            "minusF4Chosen": -0.012255
+          },
+          {
+            "seed": 210,
+            "failedRate": 0.083527,
+            "minusNoAi": -0.00928,
+            "minusF4Default": -0.00464,
+            "minusF4Chosen": -0.00464
+          }
+        ]
+      },
+      {
+        "variant": "hub-longer-hold-+15",
+        "holdExtraMin": 15,
+        "effectiveHoldMinPastSlotEnd": 30,
+        "failedRate": {
+          "n": 10,
+          "mean": 0.077387,
+          "sd": 0.012512,
+          "se": 0.003957,
+          "ci95Low": 0.069632,
+          "ci95High": 0.085142,
+          "tCi95Low": 0.068436,
+          "tCi95High": 0.086338
+        },
+        "pairedVsNoAi": {
+          "n": 10,
+          "mean": -0.024012,
+          "sd": 0.007925,
+          "se": 0.002506,
+          "ci95Low": -0.028924,
+          "ci95High": -0.0191,
+          "tCi95Low": -0.029681,
+          "tCi95High": -0.018343
+        },
+        "pairedVsF4Default": {
+          "n": 10,
+          "mean": -0.01676,
+          "sd": 0.004465,
+          "se": 0.001412,
+          "ci95Low": -0.019528,
+          "ci95High": -0.013993,
+          "tCi95Low": -0.019954,
+          "tCi95High": -0.013566
+        },
+        "pairedVsF4Chosen": {
+          "n": 10,
+          "mean": -0.015546,
+          "sd": 0.003952,
+          "se": 0.00125,
+          "ci95Low": -0.017995,
+          "ci95High": -0.013096,
+          "tCi95Low": -0.018373,
+          "tCi95High": -0.012719
+        },
+        "perSeed": [
+          {
+            "seed": 201,
+            "failedRate": 0.083721,
+            "minusNoAi": -0.025581,
+            "minusF4Default": -0.013953,
+            "minusF4Chosen": -0.013953
+          },
+          {
+            "seed": 202,
+            "failedRate": 0.065315,
+            "minusNoAi": -0.018018,
+            "minusF4Default": -0.015766,
+            "minusF4Chosen": -0.015766
+          },
+          {
+            "seed": 203,
+            "failedRate": 0.06872,
+            "minusNoAi": -0.018958,
+            "minusF4Default": -0.014218,
+            "minusF4Chosen": -0.011849
+          },
+          {
+            "seed": 204,
+            "failedRate": 0.060453,
+            "minusNoAi": -0.035265,
+            "minusF4Default": -0.020152,
+            "minusF4Chosen": -0.020152
+          },
+          {
+            "seed": 205,
+            "failedRate": 0.088729,
+            "minusNoAi": -0.023981,
+            "minusF4Default": -0.016787,
+            "minusF4Chosen": -0.016787
+          },
+          {
+            "seed": 206,
+            "failedRate": 0.06993,
+            "minusNoAi": -0.02331,
+            "minusF4Default": -0.020979,
+            "minusF4Chosen": -0.018648
+          },
+          {
+            "seed": 207,
+            "failedRate": 0.081886,
+            "minusNoAi": -0.032258,
+            "minusF4Default": -0.022332,
+            "minusF4Chosen": -0.014888
+          },
+          {
+            "seed": 208,
+            "failedRate": 0.07561,
+            "minusNoAi": -0.012195,
+            "minusF4Default": -0.009756,
+            "minusF4Chosen": -0.009756
+          },
+          {
+            "seed": 209,
+            "failedRate": 0.102941,
+            "minusNoAi": -0.034314,
+            "minusF4Default": -0.022059,
+            "minusF4Chosen": -0.022059
+          },
+          {
+            "seed": 210,
+            "failedRate": 0.076566,
+            "minusNoAi": -0.016241,
+            "minusF4Default": -0.011601,
+            "minusF4Chosen": -0.011601
+          }
+        ]
+      }
+    ]
+  }
+}
