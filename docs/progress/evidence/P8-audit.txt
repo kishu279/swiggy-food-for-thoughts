@@ -1,0 +1,64 @@
+=== Gate 6: pnpm audit --prod ===
+No known vulnerabilities found
+
+=== Gate 6: pnpm audit (full) ===
+No known vulnerabilities found
+
+=== Gate 6: pnpm why effect ws ===
+effect@3.22.5
+└─┬ @prisma/config@7.10.1
+  └─┬ prisma@7.10.1
+    ├── @campus-drop/api@0.0.0 (devDependencies)
+    └─┬ @prisma/client@7.10.1
+      └── @campus-drop/api@0.0.0 (dependencies)
+
+ws@8.23.0
+├─┬ engine.io@6.6.13
+│ └─┬ socket.io@4.8.4
+│   └── @campus-drop/api@0.0.0 (dependencies)
+├─┬ engine.io-client@6.6.8
+│ └─┬ socket.io-client@4.8.4
+│   ├── @campus-drop/api@0.0.0 (devDependencies)
+│   └── @campus-drop/web@0.0.0 (dependencies)
+└─┬ socket.io-adapter@2.5.9
+  ├─┬ @socket.io/redis-adapter@8.3.0
+  │ └── @campus-drop/api@0.0.0 (dependencies)
+  └── socket.io@4.8.4 [deduped]
+
+Found 1 version of effect
+Found 1 version of ws
+
+=== Gate 6: temporary override removal check in /tmp ===
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Effect: ReDoS in Schema.TemplateLiteral compiled regex │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ effect                                                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ <=3.22.0                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.22.1                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__api>@prisma/client>prisma>@prisma/config>effect  │
+│                     │                                                        │
+│                     │ apps__api>prisma>@prisma/config>effect                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-7589-6fvf-x4pw      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬──────────────────────────────────────────────────────────────────┐
+│ high                │ ws: Memory exhaustion DoS via unbounded automatic pong responses │
+├─────────────────────┼──────────────────────────────────────────────────────────────────┤
+│ Package             │ ws                                                               │
+├─────────────────────┼──────────────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=8.0.0 <8.23.0                                                  │
+├─────────────────────┼──────────────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=8.23.0                                                         │
+├─────────────────────┼──────────────────────────────────────────────────────────────────┤
+│ Paths               │ apps__web>socket.io-client>engine.io-client>ws                   │
+│                     │                                                                  │
+│                     │ apps__api>socket.io-client>engine.io-client>ws                   │
+├─────────────────────┼──────────────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-37g9-w4hg-h9qr                │
+└─────────────────────┴──────────────────────────────────────────────────────────────────┘
+2 vulnerabilities found
+Severity: 2 high
+AUDIT_WITHOUT_OVERRIDES_EXIT=1

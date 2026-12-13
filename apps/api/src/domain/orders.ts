@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   DomainError,
   OrderItemSnapshotSchema,
@@ -15,6 +14,7 @@ import { z } from "zod";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
 import type { DemoSession } from "../http/auth.js";
+import { type IdGen, uuidIdGen } from "../id-gen.js";
 import {
   bookSlotCapacity,
   decrSlotCounter,
@@ -38,6 +38,7 @@ export interface OrderServiceDeps {
   config: AppConfig;
   logger: Logger;
   eventBus?: EventBus;
+  idGen?: IdGen;
 }
 
 const MAX_DISTINCT_ITEMS = 8;
@@ -118,7 +119,7 @@ export async function buildOrderDtos(
     resolveRestaurantNameMap(swiggy),
     db.redirect.findMany({
       where: { orderId: { in: orderIds } },
-      orderBy: { at: "desc" },
+      orderBy: [{ at: "desc" }, { id: "desc" }],
     }),
   ]);
 
@@ -365,7 +366,8 @@ export async function createOrder(
 
   await bookSlotCapacity(deps.redis, deps.prisma, slot.id, slot.capacity);
 
-  const orderId = `ord-${randomUUID()}`;
+  const idGen = deps.idGen ?? uuidIdGen;
+  const orderId = `ord-${idGen.next()}`;
   const swiggyRestaurantId = storedRestaurantId ?? "rest-1";
   try {
     const swiggyResult = await deps.swiggy.placeOrder({
@@ -389,7 +391,7 @@ export async function createOrder(
 
     const { order, groupUpdate } = await deps.prisma.$transaction(
       async (tx) => {
-        const candidateGroupId = `grp-${randomUUID()}`;
+        const candidateGroupId = `grp-${idGen.next()}`;
         await tx.$executeRaw`
           INSERT INTO "Group" ("id", "hubId", "slotId", "status")
           VALUES (${candidateGroupId}, ${hub.id}, ${slot.id}, 'FORMING'::"GroupStatus")
@@ -430,19 +432,27 @@ export async function createOrder(
           },
         });
 
-        await recordMetric(tx, {
-          type: "order_created",
-          orderId,
-          dedupeKey: `order_created:${orderId}`,
-          at: now,
-        });
+        await recordMetric(
+          tx,
+          {
+            type: "order_created",
+            orderId,
+            dedupeKey: `order_created:${orderId}`,
+            at: now,
+          },
+          idGen,
+        );
 
-        await recordMetric(tx, {
-          type: "slot_booked",
-          orderId,
-          dedupeKey: `slot_booked:${orderId}`,
-          at: now,
-        });
+        await recordMetric(
+          tx,
+          {
+            type: "slot_booked",
+            orderId,
+            dedupeKey: `slot_booked:${orderId}`,
+            at: now,
+          },
+          idGen,
+        );
 
         const snapshot =
           group.status === "FORMING"
@@ -487,10 +497,14 @@ export async function createOrder(
         { slotId: slot.id, orderId, err: compErr },
         "Slot counter compensation failed",
       );
-      await recordMetric(deps.prisma, {
-        type: "counter_compensation_failed",
-        at,
-      }).catch(() => undefined);
+      await recordMetric(
+        deps.prisma,
+        {
+          type: "counter_compensation_failed",
+          at,
+        },
+        idGen,
+      ).catch(() => undefined);
     }
     throw err;
   }
@@ -509,20 +523,25 @@ export async function cancelOrder(
   }
 
   const now = deps.clock.now();
+  const idGen = deps.idGen ?? uuidIdGen;
   const { updated, outcome } = await deps.prisma.$transaction(async (tx) => {
     const transOutcome = await applyTransition(
       tx,
       { id: existing.id, status: existing.status },
       "cancel",
-      { now },
+      { now, idGen },
     );
 
-    await recordMetric(tx, {
-      type: "order_cancelled",
-      orderId: existing.id,
-      dedupeKey: `order_cancelled:${existing.id}`,
-      at: now,
-    });
+    await recordMetric(
+      tx,
+      {
+        type: "order_cancelled",
+        orderId: existing.id,
+        dedupeKey: `order_cancelled:${existing.id}`,
+        at: now,
+      },
+      idGen,
+    );
 
     const row = await tx.order.findUniqueOrThrow({
       where: { id: existing.id },
@@ -554,7 +573,7 @@ export async function listOrdersForStudent(
 ): Promise<OrderDto[]> {
   const rows = await prisma.order.findMany({
     where: { studentId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
   return buildOrderDtos(prisma, rows, swiggy);
 }

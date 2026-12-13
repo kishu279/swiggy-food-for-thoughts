@@ -1,0 +1,16 @@
+=== Gate 2: simulation determinism (seeds 42, 7, 1001 x 2) ===
+[sim] db=campus_drop_sim redisIndexes={dev:0,test:1,e2e:2,sim:3} seed=42 scenario=all students=400 days=3
+[sim] completed in 32.84s
+[sim] db=campus_drop_sim redisIndexes={dev:0,test:1,e2e:2,sim:3} seed=42 scenario=all students=400 days=3
+[sim] completed in 32.99s
+seed=42 sha256_a=fae2948e649591c6e364ae7a1e34b879473c4cb369417ec3fc958dc905dc09ad sha256_b=fae2948e649591c6e364ae7a1e34b879473c4cb369417ec3fc958dc905dc09ad identical=true
+[sim] db=campus_drop_sim redisIndexes={dev:0,test:1,e2e:2,sim:3} seed=7 scenario=all students=400 days=3
+[sim] completed in 32.13s
+[sim] db=campus_drop_sim redisIndexes={dev:0,test:1,e2e:2,sim:3} seed=7 scenario=all students=400 days=3
+[sim] completed in 33.34s
+seed=7 sha256_a=c128e993488986e4e3dfa28beb822c8e4fd592cc4b1d546f3cad05e6188372ec sha256_b=c128e993488986e4e3dfa28beb822c8e4fd592cc4b1d546f3cad05e6188372ec identical=true
+[sim] db=campus_drop_sim redisIndexes={dev:0,test:1,e2e:2,sim:3} seed=1001 scenario=all students=400 days=3
+[sim] completed in 30.86s
+[sim] db=campus_drop_sim redisIndexes={dev:0,test:1,e2e:2,sim:3} seed=1001 scenario=all students=400 days=3
+[sim] completed in 31.80s
+seed=1001 sha256_a=6093ca7aad3b6de50b69875483731ab716f843924e012c7a6da0ad84b29e2d0d sha256_b=6093ca7aad3b6de50b69875483731ab716f843924e012c7a6da0ad84b29e2d0d identical=true

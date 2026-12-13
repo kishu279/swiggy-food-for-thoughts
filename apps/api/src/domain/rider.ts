@@ -2,6 +2,7 @@ import { DomainError, type GroupStatus } from "@campus-drop/shared";
 import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
 import type { Clock } from "../clock.js";
+import type { IdGen } from "../id-gen.js";
 import type { EventBus } from "./events.js";
 import { applyTransition, withTransactionAndEvents } from "./transitions.js";
 
@@ -21,6 +22,7 @@ export async function arriveAtHubForGroup(
     clock: Clock;
     logger: Logger;
     eventBus?: EventBus;
+    idGen?: IdGen;
   },
   input: { groupId: string; riderId: string },
 ): Promise<{ transitioned: number }> {
@@ -49,7 +51,7 @@ export async function arriveAtHubForGroup(
           riderId: input.riderId,
           status: { in: ["ASSIGNED", "REDIRECTED"] },
         },
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: { id: true, status: true },
       });
 
@@ -58,7 +60,7 @@ export async function arriveAtHubForGroup(
           tx,
           { id: order.id, status: order.status },
           "arrive_hub",
-          { now, afterCommit },
+          { now, afterCommit, ...(deps.idGen ? { idGen: deps.idGen } : {}) },
         );
       }
 

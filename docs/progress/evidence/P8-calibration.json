@@ -1,0 +1,550 @@
+{
+  "preregistration": {
+    "calibrationSeeds": [
+      101,
+      102,
+      103,
+      104,
+      105
+    ],
+    "heldOutSeeds": [
+      201,
+      202,
+      203,
+      204,
+      205,
+      206,
+      207,
+      208,
+      209,
+      210
+    ],
+    "gridSize": 22,
+    "caps": {
+      "falseRedirectShare": 0.2,
+      "redirectRate": 0.15
+    },
+    "tieBreakOrder": [
+      "lower failedRate mean",
+      "lower redirectRate mean",
+      "higher T_REDIRECT",
+      "higher T_WARN"
+    ]
+  },
+  "sweepElapsedSec": 1453.71,
+  "heldOutElapsedSec": 308.79,
+  "feasibleCount": 15,
+  "chosenCell": {
+    "tWarn": 0.2,
+    "tRedirect": 0.85,
+    "feasible": true,
+    "failedRate": {
+      "n": 5,
+      "mean": 0.098933,
+      "sd": 0.018962,
+      "ci95Low": 0.082311,
+      "ci95High": 0.115554
+    },
+    "redirectRate": {
+      "n": 5,
+      "mean": 0,
+      "sd": 0,
+      "ci95Low": 0,
+      "ci95High": 0
+    },
+    "falseRedirectShare": {
+      "n": 5,
+      "mean": 0,
+      "sd": 0,
+      "ci95Low": 0,
+      "ci95High": 0
+    },
+    "noAiFailedRateMean": 0.112168,
+    "onGridEdge": true
+  },
+  "updateApproved": true,
+  "activeThresholds": {
+    "tWarn": 0.2,
+    "tRedirect": 0.85
+  },
+  "heldOut": {
+    "ciMethod": "mean +- 1.96 * sampleSd / sqrt(n)",
+    "noF4": {
+      "label": "hub-no-ai",
+      "tWarn": null,
+      "tRedirect": null,
+      "failedRate": {
+        "n": 10,
+        "mean": 0.101399,
+        "sd": 0.016702,
+        "ci95Low": 0.091047,
+        "ci95High": 0.111751
+      },
+      "redirectRate": {
+        "n": 10,
+        "mean": 0,
+        "sd": 0,
+        "ci95Low": 0,
+        "ci95High": 0
+      },
+      "falseRedirectShare": {
+        "n": 10,
+        "mean": 0,
+        "sd": 0,
+        "ci95Low": 0,
+        "ci95High": 0
+      },
+      "b": {
+        "n": 10,
+        "mean": 2.457571,
+        "sd": 0.107415,
+        "ci95Low": 2.390994,
+        "ci95High": 2.524147
+      },
+      "perSeed": [
+        {
+          "seed": 201,
+          "failedRate": 0.109302,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.553333,
+          "pickedUp": 383,
+          "failedPickup": 47
+        },
+        {
+          "seed": 202,
+          "failedRate": 0.083333,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.608974,
+          "pickedUp": 407,
+          "failedPickup": 37
+        },
+        {
+          "seed": 203,
+          "failedRate": 0.087678,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.532895,
+          "pickedUp": 385,
+          "failedPickup": 37
+        },
+        {
+          "seed": 204,
+          "failedRate": 0.095718,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.409396,
+          "pickedUp": 359,
+          "failedPickup": 38
+        },
+        {
+          "seed": 205,
+          "failedRate": 0.11271,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.434211,
+          "pickedUp": 370,
+          "failedPickup": 47
+        },
+        {
+          "seed": 206,
+          "failedRate": 0.09324,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.462025,
+          "pickedUp": 389,
+          "failedPickup": 40
+        },
+        {
+          "seed": 207,
+          "failedRate": 0.114144,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.38,
+          "pickedUp": 357,
+          "failedPickup": 46
+        },
+        {
+          "seed": 208,
+          "failedRate": 0.087805,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.444444,
+          "pickedUp": 374,
+          "failedPickup": 36
+        },
+        {
+          "seed": 209,
+          "failedRate": 0.137255,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.227848,
+          "pickedUp": 352,
+          "failedPickup": 56
+        },
+        {
+          "seed": 210,
+          "failedRate": 0.092807,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.522581,
+          "pickedUp": 391,
+          "failedPickup": 40
+        }
+      ]
+    },
+    "defaults": {
+      "label": "defaults",
+      "tWarn": 0.35,
+      "tRedirect": 0.65,
+      "failedRate": {
+        "n": 10,
+        "mean": 0.094147,
+        "sd": 0.014135,
+        "ci95Low": 0.085387,
+        "ci95High": 0.102908
+      },
+      "redirectRate": {
+        "n": 10,
+        "mean": 0.004223,
+        "sd": 0.004262,
+        "ci95Low": 0.001582,
+        "ci95High": 0.006864
+      },
+      "falseRedirectShare": {
+        "n": 10,
+        "mean": 0.04,
+        "sd": 0.126491,
+        "ci95Low": -0.0384,
+        "ci95High": 0.1184
+      },
+      "b": {
+        "n": 10,
+        "mean": 2.44966,
+        "sd": 0.086876,
+        "ci95Low": 2.395814,
+        "ci95High": 2.503507
+      },
+      "perSeed": [
+        {
+          "seed": 201,
+          "failedRate": 0.097674,
+          "redirectRate": 0.009302,
+          "falseRedirectShare": 0,
+          "b": 2.519481,
+          "pickedUp": 388,
+          "failedPickup": 42
+        },
+        {
+          "seed": 202,
+          "failedRate": 0.081081,
+          "redirectRate": 0.006757,
+          "falseRedirectShare": 0,
+          "b": 2.566038,
+          "pickedUp": 408,
+          "failedPickup": 36
+        },
+        {
+          "seed": 203,
+          "failedRate": 0.082938,
+          "redirectRate": 0.00237,
+          "falseRedirectShare": 0,
+          "b": 2.529412,
+          "pickedUp": 387,
+          "failedPickup": 35
+        },
+        {
+          "seed": 204,
+          "failedRate": 0.080605,
+          "redirectRate": 0.002519,
+          "falseRedirectShare": 0,
+          "b": 2.433333,
+          "pickedUp": 365,
+          "failedPickup": 32
+        },
+        {
+          "seed": 205,
+          "failedRate": 0.105516,
+          "redirectRate": 0.01199,
+          "falseRedirectShare": 0.4,
+          "b": 2.391026,
+          "pickedUp": 373,
+          "failedPickup": 44
+        },
+        {
+          "seed": 206,
+          "failedRate": 0.090909,
+          "redirectRate": 0.002331,
+          "falseRedirectShare": 0,
+          "b": 2.45283,
+          "pickedUp": 390,
+          "failedPickup": 39
+        },
+        {
+          "seed": 207,
+          "failedRate": 0.104218,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.406667,
+          "pickedUp": 361,
+          "failedPickup": 42
+        },
+        {
+          "seed": 208,
+          "failedRate": 0.085366,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.45098,
+          "pickedUp": 375,
+          "failedPickup": 35
+        },
+        {
+          "seed": 209,
+          "failedRate": 0.125,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.259494,
+          "pickedUp": 357,
+          "failedPickup": 51
+        },
+        {
+          "seed": 210,
+          "failedRate": 0.088167,
+          "redirectRate": 0.006961,
+          "falseRedirectShare": 0,
+          "b": 2.487342,
+          "pickedUp": 393,
+          "failedPickup": 38
+        }
+      ],
+      "pairedVsNoF4": {
+        "perSeedDelta": [
+          {
+            "seed": 201,
+            "deltaFailedRate": -0.011628
+          },
+          {
+            "seed": 202,
+            "deltaFailedRate": -0.002252
+          },
+          {
+            "seed": 203,
+            "deltaFailedRate": -0.00474
+          },
+          {
+            "seed": 204,
+            "deltaFailedRate": -0.015113
+          },
+          {
+            "seed": 205,
+            "deltaFailedRate": -0.007194
+          },
+          {
+            "seed": 206,
+            "deltaFailedRate": -0.002331
+          },
+          {
+            "seed": 207,
+            "deltaFailedRate": -0.009926
+          },
+          {
+            "seed": 208,
+            "deltaFailedRate": -0.002439
+          },
+          {
+            "seed": 209,
+            "deltaFailedRate": -0.012255
+          },
+          {
+            "seed": 210,
+            "deltaFailedRate": -0.00464
+          }
+        ],
+        "stats": {
+          "n": 10,
+          "mean": -0.007252,
+          "sd": 0.004698,
+          "ci95Low": -0.010164,
+          "ci95High": -0.00434
+        }
+      }
+    },
+    "chosen": {
+      "label": "chosen",
+      "tWarn": 0.2,
+      "tRedirect": 0.85,
+      "failedRate": {
+        "n": 10,
+        "mean": 0.092933,
+        "sd": 0.014016,
+        "ci95Low": 0.084246,
+        "ci95High": 0.10162
+      },
+      "redirectRate": {
+        "n": 10,
+        "mean": 0,
+        "sd": 0,
+        "ci95Low": 0,
+        "ci95High": 0
+      },
+      "falseRedirectShare": {
+        "n": 10,
+        "mean": 0,
+        "sd": 0,
+        "ci95Low": 0,
+        "ci95High": 0
+      },
+      "b": {
+        "n": 10,
+        "mean": 2.48056,
+        "sd": 0.101102,
+        "ci95Low": 2.417897,
+        "ci95High": 2.543224
+      },
+      "perSeed": [
+        {
+          "seed": 201,
+          "failedRate": 0.097674,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.586667,
+          "pickedUp": 388,
+          "failedPickup": 42
+        },
+        {
+          "seed": 202,
+          "failedRate": 0.081081,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.615385,
+          "pickedUp": 408,
+          "failedPickup": 36
+        },
+        {
+          "seed": 203,
+          "failedRate": 0.080569,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.552632,
+          "pickedUp": 388,
+          "failedPickup": 34
+        },
+        {
+          "seed": 204,
+          "failedRate": 0.080605,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.449664,
+          "pickedUp": 365,
+          "failedPickup": 32
+        },
+        {
+          "seed": 205,
+          "failedRate": 0.105516,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.453947,
+          "pickedUp": 373,
+          "failedPickup": 44
+        },
+        {
+          "seed": 206,
+          "failedRate": 0.088578,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.474684,
+          "pickedUp": 391,
+          "failedPickup": 38
+        },
+        {
+          "seed": 207,
+          "failedRate": 0.096774,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.426667,
+          "pickedUp": 364,
+          "failedPickup": 39
+        },
+        {
+          "seed": 208,
+          "failedRate": 0.085366,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.45098,
+          "pickedUp": 375,
+          "failedPickup": 35
+        },
+        {
+          "seed": 209,
+          "failedRate": 0.125,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.259494,
+          "pickedUp": 357,
+          "failedPickup": 51
+        },
+        {
+          "seed": 210,
+          "failedRate": 0.088167,
+          "redirectRate": 0,
+          "falseRedirectShare": 0,
+          "b": 2.535484,
+          "pickedUp": 393,
+          "failedPickup": 38
+        }
+      ],
+      "pairedVsNoF4": {
+        "perSeedDelta": [
+          {
+            "seed": 201,
+            "deltaFailedRate": -0.011628
+          },
+          {
+            "seed": 202,
+            "deltaFailedRate": -0.002252
+          },
+          {
+            "seed": 203,
+            "deltaFailedRate": -0.007109
+          },
+          {
+            "seed": 204,
+            "deltaFailedRate": -0.015113
+          },
+          {
+            "seed": 205,
+            "deltaFailedRate": -0.007194
+          },
+          {
+            "seed": 206,
+            "deltaFailedRate": -0.004662
+          },
+          {
+            "seed": 207,
+            "deltaFailedRate": -0.01737
+          },
+          {
+            "seed": 208,
+            "deltaFailedRate": -0.002439
+          },
+          {
+            "seed": 209,
+            "deltaFailedRate": -0.012255
+          },
+          {
+            "seed": 210,
+            "deltaFailedRate": -0.00464
+          }
+        ],
+        "stats": {
+          "n": 10,
+          "mean": -0.008466,
+          "sd": 0.005326,
+          "ci95Low": -0.011767,
+          "ci95High": -0.005165
+        }
+      }
+    }
+  }
+}

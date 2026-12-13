@@ -40,7 +40,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/api/src/domain/**/*.ts", "packages/shared/src/**/*.ts"],
+    files: [
+      "apps/api/src/domain/**/*.ts",
+      "apps/api/src/sim/**/*.ts",
+      "apps/api/src/rng.ts",
+      "packages/shared/src/**/*.ts",
+    ],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -123,6 +128,25 @@ export default tseslint.config(
                 "packages/shared must stay browser-safe and cannot import node:* built-ins.",
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      "scripts/simulate.ts",
+      "scripts/calibrate.ts",
+      "scripts/impact.ts",
+      "scripts/impact-core.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            'MemberExpression[object.name="process"][property.name="env"]',
+          message:
+            "P8 scripts must read env only via scripts/sim-env.ts (process.env forbidden here).",
         },
       ],
     },

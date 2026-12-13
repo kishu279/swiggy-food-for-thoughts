@@ -17,6 +17,7 @@ import {
   applyTransition,
   withTransactionAndEvents,
 } from "../domain/transitions.js";
+import { type IdGen, uuidIdGen } from "../id-gen.js";
 import {
   type CampusRedis,
   ensureSlotCounter,
@@ -128,6 +129,10 @@ async function releaseRiskLock(
   }
 }
 
+export interface RunRiskTickOptions {
+  scoring?: boolean;
+}
+
 export async function runRiskTick(
   deps: {
     prisma: PrismaClient;
@@ -138,13 +143,17 @@ export async function runRiskTick(
     eventBus?: EventBus;
     drafter?: RiskMessageDrafter;
     params?: RiskParams;
+    idGen?: IdGen;
   },
   overrideNow?: Date,
+  opts?: RunRiskTickOptions,
 ): Promise<RiskTickResult> {
   const now = overrideNow ?? deps.clock.now();
   const params = deps.params ?? DEFAULT_RISK_PARAMS;
   const drafter = deps.drafter ?? templateDrafter;
   const eventBus = deps.eventBus ?? noopEventBus;
+  const idGen = deps.idGen ?? uuidIdGen;
+  const scoringEnabled = opts?.scoring ?? true;
   const lockToken = randomUUID();
   const lockTtlMs = Math.max(5000, deps.config.RISK_JOB_INTERVAL_MS);
 
@@ -174,7 +183,7 @@ export async function runRiskTick(
         status: "READY",
         holdUntil: { lt: now },
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: { id: true, status: true },
     });
 
@@ -191,7 +200,7 @@ export async function runRiskTick(
               tx,
               { id: ord.id, status: ord.status },
               "flag_failed",
-              { now, afterCommit },
+              { now, afterCommit, idGen },
             );
           },
         );
@@ -204,15 +213,28 @@ export async function runRiskTick(
       }
     }
 
+    if (!scoringEnabled) {
+      await deps.redis
+        .set("risk:lastrun", now.toISOString())
+        .catch(() => undefined);
+
+      return {
+        skipped: false,
+        failedCount,
+        warnedCount: 0,
+        redirectedCount: 0,
+      };
+    }
+
     // Pass 2: Evaluate remaining READY orders
     const readyOrders = await deps.prisma.order.findMany({
       where: { status: "READY" },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       include: {
         hub: true,
         slot: true,
         riskEvents: {
-          orderBy: { at: "desc" },
+          orderBy: [{ at: "desc" }, { id: "desc" }],
           take: 1,
         },
       },
@@ -223,6 +245,7 @@ export async function runRiskTick(
         ? await deps.prisma.slot.findMany({
             where: { endsAt: { gt: now } },
             include: { hub: true },
+            orderBy: [{ startsAt: "asc" }, { id: "asc" }],
           })
         : [];
 
@@ -237,36 +260,57 @@ export async function runRiskTick(
       capacity: s.capacity,
     }));
 
-    for (const order of readyOrders) {
-      const [priorOrders, priorFailedPickups] = await Promise.all([
-        deps.prisma.order.count({
-          where: {
-            studentId: order.studentId,
-            id: { not: order.id },
-            status: { in: ["PICKED_UP", "CANCELLED", "FAILED_PICKUP"] },
-          },
-        }),
-        deps.prisma.order.count({
-          where: {
-            studentId: order.studentId,
-            id: { not: order.id },
-            status: "FAILED_PICKUP",
-          },
-        }),
-      ]);
+    const priorStatsByStudent = new Map<
+      string,
+      { total: number; failed: number }
+    >();
+    if (readyOrders.length > 0) {
+      const studentIds = Array.from(
+        new Set(readyOrders.map((o) => o.studentId)),
+      );
+      const historyRows = await deps.prisma.order.groupBy({
+        by: ["studentId", "status"],
+        where: {
+          studentId: { in: studentIds },
+          status: { in: ["PICKED_UP", "CANCELLED", "FAILED_PICKUP"] },
+        },
+        _count: { _all: true },
+      });
+      for (const row of historyRows) {
+        const entry = priorStatsByStudent.get(row.studentId) ?? {
+          total: 0,
+          failed: 0,
+        };
+        entry.total += row._count._all;
+        if (row.status === "FAILED_PICKUP") {
+          entry.failed += row._count._all;
+        }
+        priorStatsByStudent.set(row.studentId, entry);
+      }
+    }
 
-      let slotBooked = 0;
-      try {
-        await ensureSlotCounter(deps.redis, deps.prisma, order.slotId);
-        const raw = await deps.redis.get(slotBookedKey(order.slotId));
-        slotBooked = Math.max(0, Number(raw ?? "0"));
-      } catch {
-        slotBooked = await deps.prisma.order.count({
-          where: {
-            slotId: order.slotId,
-            status: { in: [...CAPACITY_STATUSES] },
-          },
-        });
+    const slotBookedCache = new Map<string, number>();
+
+    for (const order of readyOrders) {
+      const history = priorStatsByStudent.get(order.studentId);
+      const priorOrders = history?.total ?? 0;
+      const priorFailedPickups = history?.failed ?? 0;
+
+      let slotBooked = slotBookedCache.get(order.slotId);
+      if (slotBooked === undefined) {
+        try {
+          await ensureSlotCounter(deps.redis, deps.prisma, order.slotId);
+          const raw = await deps.redis.get(slotBookedKey(order.slotId));
+          slotBooked = Math.max(0, Number(raw ?? "0"));
+        } catch {
+          slotBooked = await deps.prisma.order.count({
+            where: {
+              slotId: order.slotId,
+              status: { in: [...CAPACITY_STATUSES] },
+            },
+          });
+        }
+        slotBookedCache.set(order.slotId, slotBooked);
       }
 
       const { risk, factors } = scoreRisk(
@@ -299,7 +343,7 @@ export async function runRiskTick(
             status: "PICKED_UP",
             groupMember: { optedIn: true },
           },
-          orderBy: { createdAt: "asc" },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           select: { id: true },
         });
         qualifyingGroupmateOrderId = mate?.id ?? null;
@@ -360,6 +404,7 @@ export async function runRiskTick(
             clock: { now: () => now },
             logger: deps.logger,
             eventBus,
+            idGen,
           },
           {
             orderId: order.id,
@@ -371,6 +416,8 @@ export async function runRiskTick(
         );
 
         if (redirectResult.outcome === "REDIRECTED") {
+          slotBookedCache.delete(order.slotId);
+          slotBookedCache.delete(redirectResult.target.slotId);
           redirectedCount++;
           continue;
         }
@@ -415,7 +462,7 @@ export async function runRiskTick(
             if (cas.count === 0) return false;
             await tx.riskEvent.create({
               data: {
-                id: `re-${randomUUID()}`,
+                id: `re-${idGen.next()}`,
                 orderId: order.id,
                 score: risk,
                 factors,
@@ -436,7 +483,7 @@ export async function runRiskTick(
         } else {
           await deps.prisma.riskEvent.create({
             data: {
-              id: `re-${randomUUID()}`,
+              id: `re-${idGen.next()}`,
               orderId: order.id,
               score: risk,
               factors,
@@ -468,7 +515,7 @@ export async function runRiskTick(
           if (cas.count === 0) return false;
           await tx.riskEvent.create({
             data: {
-              id: `re-${randomUUID()}`,
+              id: `re-${idGen.next()}`,
               orderId: order.id,
               score: risk,
               factors,
@@ -497,7 +544,7 @@ export async function runRiskTick(
         });
         await deps.prisma.riskEvent.create({
           data: {
-            id: `re-${randomUUID()}`,
+            id: `re-${idGen.next()}`,
             orderId: order.id,
             score: risk,
             factors,
@@ -517,7 +564,7 @@ export async function runRiskTick(
       // NO_ACTION at >= T_REDIRECT when no capacity and already at hold cap
       await deps.prisma.riskEvent.create({
         data: {
-          id: `re-${randomUUID()}`,
+          id: `re-${idGen.next()}`,
           orderId: order.id,
           score: risk,
           factors,

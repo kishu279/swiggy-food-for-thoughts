@@ -53,7 +53,7 @@ export async function listSlotsForHub(
 
   const slots = await prisma.slot.findMany({
     where: { hubId },
-    orderBy: { startsAt: "asc" },
+    orderBy: [{ startsAt: "asc" }, { id: "asc" }],
   });
 
   const results: SlotDto[] = [];

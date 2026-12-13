@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   FEEDBACK_TAGS,
   METRIC_TYPES,
@@ -12,6 +11,7 @@ import {
 } from "@campus-drop/shared";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
+import { type IdGen, uuidIdGen } from "../id-gen.js";
 
 export type MetricDb = PrismaClient | Prisma.TransactionClient;
 
@@ -38,9 +38,10 @@ export interface RecordMetricInput {
 export async function recordMetric(
   db: MetricDb,
   input: RecordMetricInput,
+  idGen: IdGen = uuidIdGen,
 ): Promise<void> {
   const parsed = RecordMetricInputSchema.parse(input);
-  const id = `me-${randomUUID()}`;
+  const id = `me-${idGen.next()}`;
 
   if (parsed.dedupeKey !== undefined) {
     await db.$executeRaw`

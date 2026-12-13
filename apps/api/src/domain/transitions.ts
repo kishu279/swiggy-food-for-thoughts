@@ -10,12 +10,14 @@ import {
 } from "@campus-drop/shared";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
+import type { IdGen } from "../id-gen.js";
 import { AfterCommitQueue, type EventBus, noopEventBus } from "./events.js";
 import { recordMetric } from "./metrics.js";
 
 export interface TransitionHooks {
   now: Date;
   afterCommit?: AfterCommitQueue;
+  idGen?: IdGen;
 }
 
 export interface GroupSnapshot {
@@ -88,12 +90,16 @@ export async function applyTransition(
 
   const metricType = METRIC_BY_EVENT[event];
   if (metricType !== undefined) {
-    await recordMetric(tx, {
-      type: metricType,
-      orderId: order.id,
-      dedupeKey: `${metricType}:${order.id}`,
-      at: hooks.now,
-    });
+    await recordMetric(
+      tx,
+      {
+        type: metricType,
+        orderId: order.id,
+        dedupeKey: `${metricType}:${order.id}`,
+        at: hooks.now,
+      },
+      hooks.idGen,
+    );
   }
 
   const orderRow = await tx.order.findUniqueOrThrow({
@@ -124,36 +130,48 @@ export async function applyTransition(
         0,
         (hooks.now.getTime() - groupRow.firstAtHubAt.getTime()) / 1000,
       );
-      await recordMetric(tx, {
-        type: "rider_wait_seconds",
-        orderId: order.id,
-        valueNum: waitSeconds,
-        dedupeKey: `rider_wait:${orderRow.groupId}`,
-        at: hooks.now,
-      });
+      await recordMetric(
+        tx,
+        {
+          type: "rider_wait_seconds",
+          orderId: order.id,
+          valueNum: waitSeconds,
+          dedupeKey: `rider_wait:${orderRow.groupId}`,
+          at: hooks.now,
+        },
+        hooks.idGen,
+      );
     }
   }
 
   if (nextStatus === "PICKED_UP") {
     if (orderRow.pickupMode === "HUB") {
-      await recordMetric(tx, {
-        type: "door_equivalent_stop",
-        orderId: order.id,
-        dedupeKey: `door_stop:${order.id}`,
-        at: hooks.now,
-      });
+      await recordMetric(
+        tx,
+        {
+          type: "door_equivalent_stop",
+          orderId: order.id,
+          dedupeKey: `door_stop:${order.id}`,
+          at: hooks.now,
+        },
+        hooks.idGen,
+      );
     }
     const redirectRow = await tx.redirect.findFirst({
       where: { orderId: order.id },
       select: { id: true },
     });
     if (redirectRow !== null) {
-      await recordMetric(tx, {
-        type: "redirect_saved",
-        orderId: order.id,
-        dedupeKey: `redirect_saved:${order.id}`,
-        at: hooks.now,
-      });
+      await recordMetric(
+        tx,
+        {
+          type: "redirect_saved",
+          orderId: order.id,
+          dedupeKey: `redirect_saved:${order.id}`,
+          at: hooks.now,
+        },
+        hooks.idGen,
+      );
     }
   }
 

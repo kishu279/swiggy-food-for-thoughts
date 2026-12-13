@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { DomainError } from "@campus-drop/shared";
 import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
@@ -11,6 +10,7 @@ import {
 } from "../domain/events.js";
 import { recordMetric } from "../domain/metrics.js";
 import { applyTransition, syncGroupStatusInTx } from "../domain/transitions.js";
+import { type IdGen, uuidIdGen } from "../id-gen.js";
 import {
   bookSlotCapacity,
   type CampusRedis,
@@ -104,6 +104,7 @@ export async function redirectOrder(
     clock: Clock;
     logger: Logger;
     eventBus?: EventBus;
+    idGen?: IdGen;
   },
   input: {
     orderId: string;
@@ -113,6 +114,7 @@ export async function redirectOrder(
     message: string;
   },
 ): Promise<RedirectOrderResult> {
+  const idGen = deps.idGen ?? uuidIdGen;
   let reservedTarget: RedirectTargetRef | null = null;
   for (const candidate of input.candidates) {
     try {
@@ -145,7 +147,7 @@ export async function redirectOrder(
 
   const now = deps.clock.now();
   const afterCommit = new AfterCommitQueue();
-  const redirectId = `red-${randomUUID()}`;
+  const redirectId = `red-${idGen.next()}`;
 
   let sourceSlotId = "";
   try {
@@ -178,7 +180,7 @@ export async function redirectOrder(
       const sourceHubId = order.hubId;
       const sourceGroupId = order.groupId;
 
-      const candidateGroupId = `grp-${randomUUID()}`;
+      const candidateGroupId = `grp-${idGen.next()}`;
       await tx.$executeRaw`
         INSERT INTO "Group" ("id", "hubId", "slotId", "status")
         VALUES (${candidateGroupId}, ${reservedTarget.hubId}, ${reservedTarget.slotId}, 'FORMING'::"GroupStatus")
@@ -207,7 +209,7 @@ export async function redirectOrder(
         tx,
         { id: order.id, status: order.status },
         "redirect",
-        { now },
+        { now, idGen },
       );
 
       const newHoldUntil = new Date(
@@ -251,7 +253,7 @@ export async function redirectOrder(
 
       await tx.riskEvent.create({
         data: {
-          id: `re-${randomUUID()}`,
+          id: `re-${idGen.next()}`,
           orderId: order.id,
           score: input.score,
           factors: input.factors,
@@ -295,11 +297,15 @@ export async function redirectOrder(
         },
         "Failed to release source slot counter after redirect",
       );
-      await recordMetric(deps.prisma, {
-        type: "counter_release_failed",
-        orderId: input.orderId,
-        at: now,
-      });
+      await recordMetric(
+        deps.prisma,
+        {
+          type: "counter_release_failed",
+          orderId: input.orderId,
+          at: now,
+        },
+        idGen,
+      );
     }
 
     return {

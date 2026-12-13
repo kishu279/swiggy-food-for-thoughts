@@ -113,9 +113,17 @@ Rules:
 - `T-UI-06` Playwright: hub slot assign updates student tracking `StatusChip` live without reload
 - `T-UI-07` Playwright: DOM accessibility & zero horizontal overflow audit across all student pages
 
-**Simulation (P8)**
-- `T-SIM-01` same seed → byte-identical output
-- `T-SIM-02` changing only the seed changes the output but stays within the stated tolerance band
+**Simulation & Impact Model (P8)**
+- `T-SIM-01` same seed (`42`, `7`, `1001`) twice each on fresh `_sim` DB + Redis → byte-identical output and identical `sha256`
+- `T-SIM-02` different seeds differ; all rates in `[0, 1]`; counts are non-negative integers; sim refuses non-`_sim` DB (including `_e2e` and `_test`) and refuses dev/test/e2e Redis DB indexes
+- `T-SIM-03` all 8 simulation invariants pass across all scenarios on 5 seeds (small config) and full-size seed 42
+- `T-SIM-04` common random numbers: identical `worldHash` across scenarios for one seed
+- `T-SIM-05` `hub-no-ai` (`scoring: false`) writes zero `RiskEvent`/`Redirect` rows; `hub-with-f4` writes `RiskEvent`s only for `READY` orders
+- `T-SIM-06` `IdGen` sequential seeded generator produces identical IDs across two runs; production default preserves `randomUUID()`
+- `T-SIM-07` legacy domain `createOrder` (no `restaurantId` or `items`) creates an order with empty items and null total; `ORDER BY` tie-breaks are deterministic
+- `T-IM-01` `impact-core` reproduces `docs/05` §3 worked example fixture (`H=3200`, `F_avoided=160`, `253.3h`, `₹67,200`), reports honest negative savings plus `"FAILURE RATE INCREASES UNDER THESE INPUTS"` when `f1 >= f0`, applies signed Low/High multipliers, and rejects edge cases (`b=0`, `a=0`, `f0`/`f1` outside `[0, 1]`, empty/extra JSON keys, table/JSON mismatch, missing/unknown tag, `MEASURED` without source)
+- `T-IM-02` `pnpm impact:check` passes on committed `docs/05` and exits non-zero when an input is modified
+- `T-IM-03` sensitivity table sorted by absolute swing in `Gross_₹`, names top two inputs, and uses exact `docs/05` §4 multipliers (`Low`/`High`, `a` capped at `1` in `High`)
 
 **Demo (P9)**
 - `T-DEMO-01` fresh clone → full demo in 5 commands or fewer
@@ -148,12 +156,13 @@ Behaviour model (all parameters in one file, all tagged `ASSUMPTION` until repla
 Scenarios:
 | Name | What varies |
 |---|---|
-| `baseline-door` | All orders door-style: used to compute the "before" |
-| `hub-no-ai` | Hub and slots, F4 off |
-| `hub-with-f4` | Hub and slots, F4 on |
+| `baseline-door` | Parametric door-style model (`MODEL`): order fails on `accessDraw < DOOR_ACCESS_FAIL_PROB` OR latent `noShow` (student lateness is excluded because riders call on door drops); `f0` is a simulated output |
+| `hub-no-ai` | Hub and slots, F4 scoring off (`scoring: false`) |
+| `hub-with-f4` | Hub and slots, F4 scoring on |
 | `peak-congestion` | Skewed to a single slot to stress capacity |
+| `hub-longer-hold` | Exploratory control (not pre-registered): `hub-no-ai` with static `+10` / `+15` min hold extension (capped at `MAX_HOLD_MINUTES`), via `calibrate.ts --mode followup` |
 
-Output: a JSON file with counts (orders, failures, redirects saved, rider-minutes, drops) plus a hash of the config. Same seed + config → identical output.
+Output: a JSON file with counts (orders, failures, redirects saved, rider-minutes, drops) plus a hash of the config. Same seed + config → identical output. QR token scanning is not simulated in the engine loop (`applyTransition("pickup")` directly runs the post-verification step; QR verification is covered independently by `T-QR-*`).
 
 Calibration procedure for risk thresholds:
 1. Run `hub-no-ai` and record failures.
@@ -191,6 +200,7 @@ Tag rules:
 - `MEASURED`: you collected it (state n and method)
 - `BENCHMARK`: from a public source (cite it)
 - `ASSUMPTION`: your estimate; give the reasoning, and include it in the sensitivity analysis
+- `SIMULATED`: output of the discrete-event simulation harness (`apps/api/src/sim/`); cite scenario name, seed set, and governing `ASSUMPTION` parameters (e.g. `p_access`)
 
 Be honest about sample size. With n=10 interviews you can say "students we spoke to reported…", not "students on campuses report…".
 

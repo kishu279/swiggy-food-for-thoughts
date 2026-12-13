@@ -3,6 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
 import type { Clock } from "../clock.js";
 import type { AppConfig } from "../config.js";
+import type { IdGen } from "../id-gen.js";
 import { consumePickupTokenInTx, issuePickupTokenInTx } from "../qr/token.js";
 import type { SwiggyPort } from "../swiggy/port.js";
 import type { EventBus } from "./events.js";
@@ -17,6 +18,7 @@ export async function markOrderReady(
     logger: Logger;
     eventBus?: EventBus;
     swiggy?: SwiggyPort;
+    idGen?: IdGen;
   },
   orderId: string,
 ): Promise<OrderDto> {
@@ -43,7 +45,7 @@ export async function markOrderReady(
         tx,
         { id: order.id, status: order.status },
         "mark_ready",
-        { now, afterCommit },
+        { now, afterCommit, ...(deps.idGen ? { idGen: deps.idGen } : {}) },
       );
 
       await issuePickupTokenInTx(tx, {
@@ -69,6 +71,7 @@ export async function scanPickupToken(
     logger: Logger;
     eventBus?: EventBus;
     swiggy?: SwiggyPort;
+    idGen?: IdGen;
   },
   token: string,
 ): Promise<OrderDto> {
@@ -89,6 +92,7 @@ export async function scanPickupToken(
       await applyTransition(tx, { id: orderId, status }, "pickup", {
         now,
         afterCommit,
+        ...(deps.idGen ? { idGen: deps.idGen } : {}),
       });
 
       const updated = await tx.order.findUniqueOrThrow({
@@ -105,7 +109,7 @@ export async function listHubOrders(
 ): Promise<OrderDto[]> {
   const rows = await prisma.order.findMany({
     where: { status: { in: ["REDIRECTED", "AT_HUB", "READY"] } },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   return buildOrderDtos(prisma, rows, swiggy);
 }

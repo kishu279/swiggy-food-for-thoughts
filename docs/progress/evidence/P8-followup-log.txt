@@ -1,0 +1,22 @@
+$ tsx scripts/calibrate.ts --mode followup
+[control] hub-longer-hold-+10 seed=201 failed=0.093023 vsDef=-0.004651 vsChosen=-0.004651
+[control] hub-longer-hold-+10 seed=202 failed=0.072072 vsDef=-0.009009 vsChosen=-0.009009
+[control] hub-longer-hold-+10 seed=203 failed=0.075829 vsDef=-0.007109 vsChosen=-0.00474
+[control] hub-longer-hold-+10 seed=204 failed=0.073048 vsDef=-0.007557 vsChosen=-0.007557
+[control] hub-longer-hold-+10 seed=205 failed=0.095923 vsDef=-0.009593 vsChosen=-0.009593
+[control] hub-longer-hold-+10 seed=206 failed=0.074592 vsDef=-0.016317 vsChosen=-0.013986
+[control] hub-longer-hold-+10 seed=207 failed=0.091811 vsDef=-0.012407 vsChosen=-0.004963
+[control] hub-longer-hold-+10 seed=208 failed=0.078049 vsDef=-0.007317 vsChosen=-0.007317
+[control] hub-longer-hold-+10 seed=209 failed=0.112745 vsDef=-0.012255 vsChosen=-0.012255
+[control] hub-longer-hold-+10 seed=210 failed=0.083527 vsDef=-0.00464 vsChosen=-0.00464
+[control] hub-longer-hold-+15 seed=201 failed=0.083721 vsDef=-0.013953 vsChosen=-0.013953
+[control] hub-longer-hold-+15 seed=202 failed=0.065315 vsDef=-0.015766 vsChosen=-0.015766
+[control] hub-longer-hold-+15 seed=203 failed=0.06872 vsDef=-0.014218 vsChosen=-0.011849
+[control] hub-longer-hold-+15 seed=204 failed=0.060453 vsDef=-0.020152 vsChosen=-0.020152
+[control] hub-longer-hold-+15 seed=205 failed=0.088729 vsDef=-0.016787 vsChosen=-0.016787
+[control] hub-longer-hold-+15 seed=206 failed=0.06993 vsDef=-0.020979 vsChosen=-0.018648
+[control] hub-longer-hold-+15 seed=207 failed=0.081886 vsDef=-0.022332 vsChosen=-0.014888
+[control] hub-longer-hold-+15 seed=208 failed=0.07561 vsDef=-0.009756 vsChosen=-0.009756
+[control] hub-longer-hold-+15 seed=209 failed=0.102941 vsDef=-0.022059 vsChosen=-0.022059
+[control] hub-longer-hold-+15 seed=210 failed=0.076566 vsDef=-0.011601 vsChosen=-0.011601
+[followup] done: breakeven(no-ai)=0.037371 breakeven(f4-def)=0.030039 chosen-def=-0.001214

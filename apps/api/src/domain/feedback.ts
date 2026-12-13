@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   DomainError,
   type FeedbackDto,
@@ -6,6 +5,7 @@ import {
 } from "@campus-drop/shared";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Clock } from "../clock.js";
+import { type IdGen, uuidIdGen } from "../id-gen.js";
 
 function isUniqueOrderFeedbackError(err: unknown): boolean {
   if (
@@ -30,7 +30,7 @@ function isUniqueOrderFeedbackError(err: unknown): boolean {
 }
 
 export async function submitFeedback(
-  deps: { prisma: PrismaClient; clock: Clock },
+  deps: { prisma: PrismaClient; clock: Clock; idGen?: IdGen },
   input: {
     studentId: string;
     orderId: string;
@@ -59,10 +59,11 @@ export async function submitFeedback(
   }
 
   const now = deps.clock.now();
+  const idGen = deps.idGen ?? uuidIdGen;
   try {
     const created = await deps.prisma.feedback.create({
       data: {
-        id: `fb-${randomUUID()}`,
+        id: `fb-${idGen.next()}`,
         orderId: order.id,
         rating: input.rating,
         tag: input.tag ?? null,

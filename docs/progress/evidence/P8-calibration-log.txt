@@ -1,0 +1,40 @@
+$ tsx scripts/calibrate.ts --mode all
+[calibrate] starting grid sweep: 22 cells x 5 seeds + no-ai baseline
+[calibrate] no-ai seed=101 failedRate=0.089109
+[calibrate] no-ai seed=102 failedRate=0.149367
+[calibrate] no-ai seed=103 failedRate=0.104651
+[calibrate] no-ai seed=104 failedRate=0.127451
+[calibrate] no-ai seed=105 failedRate=0.090261
+[calibrate] cell 1/22 (0.2/0.45) failed=0.109528 red=0.53185 false=0.338824 feasible=false
+[calibrate] cell 2/22 (0.2/0.55) failed=0.097864 red=0.22256 false=0.204712 feasible=false
+[calibrate] cell 3/22 (0.2/0.65) failed=0.098933 red=0.004367 false=0.2 feasible=true
+[calibrate] cell 4/22 (0.2/0.75) failed=0.098933 red=0 false=0 feasible=true
+[calibrate] cell 5/22 (0.2/0.85) failed=0.098933 red=0 false=0 feasible=true
+[calibrate] cell 6/22 (0.3/0.45) failed=0.109528 red=0.528422 false=0.340727 feasible=false
+[calibrate] cell 7/22 (0.3/0.55) failed=0.097864 red=0.213272 false=0.200238 feasible=false
+[calibrate] cell 8/22 (0.3/0.65) failed=0.099439 red=0.004367 false=0.2 feasible=true
+[calibrate] cell 9/22 (0.3/0.75) failed=0.099439 red=0 false=0 feasible=true
+[calibrate] cell 10/22 (0.3/0.85) failed=0.099439 red=0 false=0 feasible=true
+[calibrate] cell 11/22 (0.4/0.45) failed=0.109528 red=0.482613 false=0.357413 feasible=false
+[calibrate] cell 12/22 (0.4/0.55) failed=0.098359 red=0.200779 false=0.200883 feasible=false
+[calibrate] cell 13/22 (0.4/0.65) failed=0.099929 red=0.004367 false=0.2 feasible=true
+[calibrate] cell 14/22 (0.4/0.75) failed=0.099929 red=0 false=0 feasible=true
+[calibrate] cell 15/22 (0.4/0.85) failed=0.099929 red=0 false=0 feasible=true
+[calibrate] cell 16/22 (0.5/0.55) failed=0.100284 red=0.155644 false=0.241518 feasible=false
+[calibrate] cell 17/22 (0.5/0.65) failed=0.100424 red=0.004367 false=0.2 feasible=true
+[calibrate] cell 18/22 (0.5/0.75) failed=0.100424 red=0 false=0 feasible=true
+[calibrate] cell 19/22 (0.5/0.85) failed=0.100424 red=0 false=0 feasible=true
+[calibrate] cell 20/22 (0.6/0.65) failed=0.107721 red=0.004367 false=0.2 feasible=true
+[calibrate] cell 21/22 (0.6/0.75) failed=0.107721 red=0 false=0 feasible=true
+[calibrate] cell 22/22 (0.6/0.85) failed=0.107721 red=0 false=0 feasible=true
+[calibrate] calibration done in 1453.71s, held-out in 308.79s, chosen=0.2/0.85, updateApproved=true
+[sensitivity] lateTail=x0.5 pFollow=x0.5 noAi=0.086414 f4=0.083035 diff=0.003379
+[sensitivity] lateTail=x0.5 pFollow=x1 noAi=0.086414 f4=0.083035 diff=0.003379
+[sensitivity] lateTail=x0.5 pFollow=x1.5 noAi=0.086414 f4=0.083035 diff=0.003379
+[sensitivity] lateTail=x1 pFollow=x0.5 noAi=0.107059 f4=0.096502 diff=0.010557
+[sensitivity] lateTail=x1 pFollow=x1 noAi=0.107059 f4=0.096502 diff=0.010557
+[sensitivity] lateTail=x1 pFollow=x1.5 noAi=0.107059 f4=0.096502 diff=0.010557
+[sensitivity] lateTail=x1.5 pFollow=x0.5 noAi=0.128692 f4=0.114243 diff=0.014449
+[sensitivity] lateTail=x1.5 pFollow=x1 noAi=0.128692 f4=0.114243 diff=0.014449
+[sensitivity] lateTail=x1.5 pFollow=x1.5 noAi=0.128692 f4=0.114243 diff=0.014449
+[calibrate] model sensitivity done in 723.91s

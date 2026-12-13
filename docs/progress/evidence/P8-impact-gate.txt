@@ -1,0 +1,22 @@
+=== Gate 2: impact print, check, and negative mutation test ===
+$ tsx scripts/impact.ts
+| Scenario | `a` | `f0 - f1` | `b` | `ΔAOV` | H | F_avoided | Rider h saved (net) | Rider ₹ | Failure ₹ | Support ₹ | Group ₹ | Repeat ₹ | Gross ₹/month | Net ₹/month |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Low | 0.2 | 0.0049 | 1.8372 | 15 | 1600 | 7.9 | 86.9 | ₹10,422 | ₹1,182 | ₹158 | ₹2,400 | ₹0 | ₹14,162 | ops cost not modelled |
+| Base | 0.4 | 0.0099 | 2.4497 | 30 | 3200 | 31.5 | 210.0 | ₹25,195 | ₹4,729 | ₹631 | ₹9,600 | ₹0 | ₹40,155 | ops cost not modelled |
+| High | 0.5 | 0.0148 | 3.0621 | 45 | 4000 | 59.1 | 289.7 | ₹34,761 | ₹8,868 | ₹1,182 | ₹18,000 | ₹0 | ₹62,811 | ops cost not modelled |
+
+Top two sensitive inputs (±50% on Gross_₹): **f0**, **a**
+
+| Input | Base | -50% | +50% | Gross ₹ (-50%) | Gross ₹ (+50%) | Swing ₹ |
+|---|---|---|---|---|---|---|
+| `f0` | 0.104 | 0.052 | 0.156 | ₹11,867 | ₹68,443 | ₹56,576 |
+| `a` | 0.4 | 0.2 | 0.6000000000000001 | ₹20,072 | ₹60,237 | ₹40,165 |
+| `b` | 2.44966 | 1.22483 | 3.6744900000000005 | ₹27,095 | ₹44,515 | ₹17,420 |
+| `dAOV` | 30 | 15 | 45 | ₹35,355 | ₹44,955 | ₹9,600 |
+$ tsx scripts/impact.ts --check
+impact:check PASS (/home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/05-impact-model.md)
+$ tsx scripts/impact.ts --check --file /tmp/docs05-neg.md
+Table/JSON mismatch for "a": table=0.4, json=0.41
+[ELIFECYCLE] Command failed with exit code 1.
+NEGATIVE_TEST_PASS: pnpm impact:check rejected mismatched JSON/table input
