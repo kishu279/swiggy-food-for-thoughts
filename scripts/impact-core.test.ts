@@ -142,9 +142,44 @@ describe("Impact Model Core & Validator", () => {
       /a must be in \(0, 1\]/,
     );
     assert.throws(
-      () => validateImpactInputs({ ...BASE_WORKED_INPUTS, f1: 0.08 }),
-      /f1 must be strictly less than f0/,
+      () => validateImpactInputs({ ...BASE_WORKED_INPUTS, f0: -0.01 }),
+      /f0 must be in \[0, 1\]/,
     );
+    assert.throws(
+      () => validateImpactInputs({ ...BASE_WORKED_INPUTS, f0: 1.01 }),
+      /f0 must be in \[0, 1\]/,
+    );
+    assert.throws(
+      () => validateImpactInputs({ ...BASE_WORKED_INPUTS, f1: -0.01 }),
+      /f1 must be in \[0, 1\]/,
+    );
+    assert.throws(
+      () => validateImpactInputs({ ...BASE_WORKED_INPUTS, f1: 1.01 }),
+      /f1 must be in \[0, 1\]/,
+    );
+
+    // Non-positive savings (f1 >= f0): allowed, emits warning and negative signs
+    const worseInputs: ImpactInputs = { ...BASE_WORKED_INPUTS, f1: 0.095 };
+    const validatedWorse = validateImpactInputs(worseInputs);
+    const worseScenarios = computeImpactScenarios(validatedWorse);
+    assert.equal(worseScenarios.base.fDiff, -0.015);
+    assert.equal(worseScenarios.base.F_avoided, -48);
+    assert.equal(worseScenarios.base.Failure_Rs, -7200);
+    assert.equal(worseScenarios.base.Support_Rs, -960);
+    assert.equal(worseScenarios.low.fDiff, -0.0075);
+    assert.equal(worseScenarios.high.fDiff, -0.0225);
+    const worseRendered = renderImpactOutput(validatedWorse);
+    assert.ok(
+      worseRendered.includes("FAILURE RATE INCREASES UNDER THESE INPUTS"),
+    );
+    assert.ok(worseRendered.includes("-₹7,200"));
+
+    const equalInputs: ImpactInputs = { ...BASE_WORKED_INPUTS, f1: 0.08 };
+    const equalRendered = renderImpactOutput(validateImpactInputs(equalInputs));
+    assert.ok(
+      equalRendered.includes("FAILURE RATE INCREASES UNDER THESE INPUTS"),
+    );
+
     assert.throws(() => validateImpactInputs({}), /cannot be empty/);
     assert.throws(
       () => validateImpactInputs({ ...BASE_WORKED_INPUTS, extraKey: 1 }),

@@ -181,9 +181,6 @@ export function validateImpactInputs(raw: unknown): ImpactInputs {
   if (parsed.f1 < 0 || parsed.f1 > 1) {
     throw new Error("f1 must be in [0, 1]");
   }
-  if (parsed.f1 >= parsed.f0) {
-    throw new Error("f1 must be strictly less than f0 (f1 < f0)");
-  }
   if (parsed.g < 0 || parsed.g > 1) {
     throw new Error("g must be in [0, 1]");
   }
@@ -270,7 +267,7 @@ export function computeImpactScenarios(base: ImpactInputs): {
   const lowInputs: ImpactInputs = {
     ...base,
     a: base.a * 0.5,
-    f1: base.f0 - fDiffBase * 0.5,
+    f1: Math.max(0, Math.min(1, base.f0 - fDiffBase * 0.5)),
     b: base.b * 0.75,
     dAOV: base.dAOV * 0.5,
   };
@@ -278,7 +275,7 @@ export function computeImpactScenarios(base: ImpactInputs): {
   const highInputs: ImpactInputs = {
     ...base,
     a: Math.min(base.a * 1.25, 1),
-    f1: Math.max(0, base.f0 - fDiffBase * 1.5),
+    f1: Math.max(0, Math.min(1, base.f0 - fDiffBase * 1.5)),
     b: base.b * 1.25,
     dAOV: base.dAOV * 1.5,
   };
@@ -476,6 +473,9 @@ export function validateDocs05Markdown(markdown: string): ValidatedDocs05 {
 }
 
 function fmtRs(val: number): string {
+  if (val < 0) {
+    return `-₹${Math.abs(val).toLocaleString("en-IN")}`;
+  }
   return `₹${val.toLocaleString("en-IN")}`;
 }
 
@@ -483,10 +483,16 @@ export function renderImpactOutput(inputs: ImpactInputs): string {
   const { low, base, high } = computeImpactScenarios(inputs);
   const sensitivity = computeSensitivityTable(inputs);
 
-  const lines: string[] = [
+  const lines: string[] = [];
+  if (inputs.f1 >= inputs.f0) {
+    lines.push("FAILURE RATE INCREASES UNDER THESE INPUTS");
+    lines.push("");
+  }
+
+  lines.push(
     "| Scenario | `a` | `f0 - f1` | `b` | `ΔAOV` | H | F_avoided | Rider h saved (net) | Rider ₹ | Failure ₹ | Support ₹ | Group ₹ | Repeat ₹ | Gross ₹/month | Net ₹/month |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
-  ];
+  );
 
   for (const sc of [low, base, high]) {
     lines.push(
