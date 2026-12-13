@@ -1,0 +1,169 @@
+=== Gate 1: explicit P8 test files ===
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/api
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "campus_drop_test", schema "public" at "localhost:5432"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "campus_drop_sim", schema "public" at "localhost:5432"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ test/sim.test.ts (6 tests) 21655ms
+   ✓ Simulation Engine, Determinism & Isolation (6)
+     ✓ T-SIM-01 determinism: seeds 42, 7, 1001 run twice each yield identical bytes and sha256 9960ms
+     ✓ T-SIM-02 different seeds vary, bounds hold, and isolation guards refuse unsafe targets 1264ms
+     ✓ T-SIM-03 all 8 invariants hold across 5 seeds on all scenarios 6744ms
+     ✓ T-SIM-04 common random numbers preserve identical worldHash across scenarios 1105ms
+     ✓ T-SIM-05 hub-no-ai writes zero RiskEvents/Redirects; hub-with-f4 scores only READY orders 2496ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  15:55:56
+   Duration  23.45s (tests 99%, import 1%)
+
+$ tsx --test scripts/impact-core.test.ts
+TAP version 13
+# Subtest: Impact Model Core & Validator
+    # Subtest: T-IM-01 reproduces docs/05 §3 worked example and rejects invalid edge cases
+    ok 1 - T-IM-01 reproduces docs/05 §3 worked example and rejects invalid edge cases
+      ---
+      duration_ms: 12.902037
+      type: 'test'
+      ...
+    # Subtest: T-IM-02 impact --write and --check pass on matching doc and fail after editing any input
+    ok 2 - T-IM-02 impact --write and --check pass on matching doc and fail after editing any input
+      ---
+      duration_ms: 140.773746
+      type: 'test'
+      ...
+    # Subtest: T-IM-03 sensitivity table is sorted descending by swing and applies exact §4 multipliers
+    ok 3 - T-IM-03 sensitivity table is sorted descending by swing and applies exact §4 multipliers
+      ---
+      duration_ms: 0.719977
+      type: 'test'
+      ...
+    1..3
+ok 1 - Impact Model Core & Validator
+  ---
+  duration_ms: 155.216111
+  type: 'suite'
+  ...
+1..1
+# tests 3
+# suites 1
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 236.956024
+=== Gate 1: full workspace regression suites ===
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts
+
+ ✓ scripts/check-pins.test.mjs (7 tests) 9ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  15:56:20
+   Duration  111ms (import 38%, tests 32%, transform 20%, worker 10%)
+
+$ vitest run
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/packages/shared
+
+ ✓ test/smoke.test.ts (1 test) 3ms
+ ✓ test/groups.test.ts (1 test) 3ms
+stdout | test/state-machine.test.ts > Order state machine > U-SM-02 every illegal (from, event) pair throws ILLEGAL_TRANSITION
+U-SM-02 checked 72 (state, event) pairs: 12 legal, 60 illegal
+
+ ✓ test/state-machine.test.ts (3 tests) 8ms
+
+ Test Files  3 passed (3)
+      Tests  5 passed (5)
+   Start at  15:56:21
+   Duration  170ms (import 71%, transform 20%, tests 6%, worker 4%)
+
+$ vitest run
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/web
+
+ ✓ test/smoke.test.ts (1 test) 2ms
+ ✓ test/ui-design.test.ts (4 tests) 21ms
+
+ Test Files  2 passed (2)
+      Tests  5 passed (5)
+   Start at  15:56:21
+   Duration  172ms (import 54%, tests 21%, transform 20%, worker 5%)
+
+$ vitest run
+
+ RUN  v5.1.1 /home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/api
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "campus_drop_test", schema "public" at "localhost:5432"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "campus_drop_sim", schema "public" at "localhost:5432"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ test/sim.test.ts (6 tests) 22778ms
+   ✓ Simulation Engine, Determinism & Isolation (6)
+     ✓ T-SIM-01 determinism: seeds 42, 7, 1001 run twice each yield identical bytes and sha256 10339ms
+     ✓ T-SIM-02 different seeds vary, bounds hold, and isolation guards refuse unsafe targets 1397ms
+     ✓ T-SIM-03 all 8 invariants hold across 5 seeds on all scenarios 7158ms
+     ✓ T-SIM-04 common random numbers preserve identical worldHash across scenarios 1019ms
+     ✓ T-SIM-05 hub-no-ai writes zero RiskEvents/Redirects; hub-with-f4 scores only READY orders 2786ms
+ ✓ test/qr.test.ts (10 tests) 2240ms
+   ✓ QR Pickup Tokens & Scan Security (10)
+     ✓ T-QR-05-http POST /hub/scan end-to-end against Postgres: p95 < 100ms over 200 distinct READY orders 1584ms
+ ✓ test/realtime.test.ts (4 tests) 1548ms
+   ✓ Realtime Socket.io & Fan-out (4)
+     ✓ T-RT-01 two group clients receive the same order.status, p95 < 1000ms over 50 runs 1278ms
+ ✓ test/redirect.test.ts (5 tests) 1291ms
+   ✓ Redirect Target Choice, Execution & Races (5)
+     ✓ T-RK-03 >= T_REDIRECT moves READY -> REDIRECTED, updates counters/groups/events, blocks old QR, allows new QR 407ms
+     ✓ T-RK-09 20 parallel redirects into capacity 3 -> exactly 3 REDIRECTED and consistent counters 648ms
+ ✓ test/metrics.test.ts (6 tests) 834ms
+   ✓ Metrics Engine, Emissions & Summary (6)
+     ✓ T-MT-01 & T-MT-02 & T-MT-03 scripted N-order lifecycle yields exact pickup_success, failed_pickup, redirect_saved, and door_equivalent_stop counts 370ms
+ ✓ test/slots.test.ts (11 tests) 718ms
+ ✓ test/risk.test.ts (6 tests) 529ms
+ ✓ test/feedback.test.ts (3 tests) 518ms
+ ✓ test/groups.test.ts (4 tests) 428ms
+ ✓ test/orders-content.test.ts (4 tests) 353ms
+ ✓ test/orders.test.ts (7 tests) 352ms
+ ✓ test/pickup.test.ts (2 tests) 318ms
+ ✓ test/rider.test.ts (1 test) 261ms
+ ✓ test/demo.test.ts (1 test) 262ms
+ ✓ test/llm.test.ts (1 test) 73ms
+ ✓ test/smoke.test.ts (1 test) 2ms
+
+ Test Files  16 passed (16)
+      Tests  72 passed (72)
+   Start at  15:56:21
+   Duration  38.64s (tests 90%, import 9%)
+

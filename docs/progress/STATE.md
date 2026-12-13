@@ -1,10 +1,10 @@
 # Campus Drop — Progress State
 
-- **Current phase:** P8 preflight hygiene in progress (branched `chore/p8-hygiene` from `develop` at `e2d7e07`; P8U1 complete).
-- **Branch:** `chore/p8-hygiene`
-- **Last commit:** `docs(db): record P8 preflight dev migrate status`
-- **Next task:** Cut `phase/p8-simulation` from `develop` after hygiene merge and execute P8 simulation & impact model.
-- **Open decisions / blockers:** None (`D-001`..`D-022` logged in `docs/decisions.md`; `P8U1` manual review rubric ready in `docs/progress/P8U1-manual-check.md`).
+- **Current phase:** P8 complete (`phase/p8-simulation` merged into `develop`).
+- **Branch:** `develop`
+- **Last commit:** P8 merge (`docs/progress/P8.md` + P8 gate evidence).
+- **Next task:** Wait for `"go P8U2"` (or next user directive).
+- **Open decisions / blockers:** None (`D-001`..`D-025` logged in `docs/decisions.md`).
 
 ## Release checklist carry-overs
 
