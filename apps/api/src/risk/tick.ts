@@ -148,6 +148,9 @@ export async function runRiskTick(
   overrideNow?: Date,
   opts?: RunRiskTickOptions,
 ): Promise<RiskTickResult> {
+  if (!overrideNow) {
+    await deps.clock.sync?.();
+  }
   const now = overrideNow ?? deps.clock.now();
   const params = deps.params ?? DEFAULT_RISK_PARAMS;
   const drafter = deps.drafter ?? templateDrafter;
@@ -607,4 +610,107 @@ export function startRiskInterval(deps: {
   return () => {
     clearInterval(timer);
   };
+}
+
+const LAZY_TICK_GATE_KEY = "risk:tick:lazy:gate";
+const VERCEL_CONTEXT_SYMBOL = Symbol.for("@vercel/request-context");
+const LAZY_TICK_TIMEBOX_MS = 2000;
+
+function getPlatformWaitUntil(): ((p: Promise<unknown>) => void) | undefined {
+  const holder = (
+    globalThis as Record<
+      symbol,
+      { get?: () => { waitUntil?: (p: Promise<unknown>) => void } | undefined }
+    >
+  )[VERCEL_CONTEXT_SYMBOL];
+  const ctx = holder?.get?.();
+  return typeof ctx?.waitUntil === "function" ? ctx.waitUntil : undefined;
+}
+
+export async function maybeTick(deps: {
+  prisma: PrismaClient;
+  redis: CampusRedis;
+  config: AppConfig;
+  clock: Clock;
+  logger: Logger;
+  eventBus?: EventBus;
+  drafter?: RiskMessageDrafter;
+}): Promise<RiskTickResult> {
+  if (deps.config.RISK_TICK_MODE === "off") {
+    return {
+      skipped: true,
+      failedCount: 0,
+      warnedCount: 0,
+      redirectedCount: 0,
+    };
+  }
+
+  let acquired = false;
+  try {
+    const res = await deps.redis.set(
+      LAZY_TICK_GATE_KEY,
+      "1",
+      "PX",
+      deps.config.RISK_JOB_INTERVAL_MS,
+      "NX",
+    );
+    acquired = res === "OK";
+  } catch (err) {
+    deps.logger.warn({ err }, "Lazy risk tick gate check failed");
+    return {
+      skipped: true,
+      failedCount: 0,
+      warnedCount: 0,
+      redirectedCount: 0,
+    };
+  }
+
+  if (!acquired) {
+    return {
+      skipped: true,
+      failedCount: 0,
+      warnedCount: 0,
+      redirectedCount: 0,
+    };
+  }
+
+  try {
+    return await runRiskTick(deps);
+  } catch (err) {
+    deps.logger.error({ err }, "Lazy risk tick execution failed");
+    return {
+      skipped: true,
+      failedCount: 0,
+      warnedCount: 0,
+      redirectedCount: 0,
+    };
+  }
+}
+
+export async function scheduleLazyTickAfterResponse(deps: {
+  prisma: PrismaClient;
+  redis: CampusRedis;
+  config: AppConfig;
+  clock: Clock;
+  logger: Logger;
+  eventBus?: EventBus;
+  drafter?: RiskMessageDrafter;
+}): Promise<void> {
+  if (deps.config.RISK_TICK_MODE !== "lazy") {
+    return;
+  }
+
+  const work = maybeTick(deps).then(() => undefined);
+  const waitUntil = getPlatformWaitUntil();
+  if (waitUntil) {
+    waitUntil(work);
+    return;
+  }
+
+  await Promise.race([
+    work,
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, LAZY_TICK_TIMEBOX_MS);
+    }),
+  ]);
 }

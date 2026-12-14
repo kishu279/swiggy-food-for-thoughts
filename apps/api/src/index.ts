@@ -1,7 +1,7 @@
 import type { Server as HttpServer } from "node:http";
 import type { Express } from "express";
 import type { AppDeps } from "./app.js";
-import { OffsetClock, systemClock } from "./clock.js";
+import { OffsetClock, RedisOffsetClock, systemClock } from "./clock.js";
 import { config } from "./config.js";
 import { prisma } from "./db/client.js";
 import { reconcileSlotCounters } from "./domain/slots.js";
@@ -34,9 +34,14 @@ if (config.NODE_ENV !== "test") {
   const swiggy = createSwiggyAdapter(config.SWIGGY_ADAPTER);
   const redis = createRedisClient(config.REDIS_URL);
   await redis.connect();
-  const reconciled = await reconcileSlotCounters(redis, prisma);
-  logger.info({ slots: reconciled }, "Reconciled Redis slot counters");
-  const clock = new OffsetClock(systemClock);
+  if (config.DEPLOY_TARGET === "local") {
+    const reconciled = await reconcileSlotCounters(redis, prisma);
+    logger.info({ slots: reconciled }, "Reconciled Redis slot counters");
+  }
+  const clock =
+    config.DEPLOY_TARGET === "vercel" && config.DEMO_CONTROLS
+      ? new RedisOffsetClock(systemClock, redis)
+      : new OffsetClock(systemClock);
   const drafter = createLlmDrafter({ config, logger });
   const { httpServer, realtime } = await createServer({
     config,
@@ -48,15 +53,18 @@ if (config.NODE_ENV !== "test") {
     drafter,
   });
 
-  const stopRiskInterval = startRiskInterval({
-    prisma,
-    redis,
-    config,
-    clock,
-    logger,
-    eventBus: realtime.eventBus,
-    drafter,
-  });
+  const stopRiskInterval =
+    config.RISK_TICK_MODE === "interval"
+      ? startRiskInterval({
+          prisma,
+          redis,
+          config,
+          clock,
+          logger,
+          eventBus: realtime.eventBus,
+          drafter,
+        })
+      : () => undefined;
 
   const shutdown = () => {
     stopRiskInterval();
