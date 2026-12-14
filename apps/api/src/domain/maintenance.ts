@@ -202,3 +202,38 @@ export async function runMaintenance(deps: {
     countersReconciled,
   };
 }
+
+export async function resetAndReseedDemo(deps: {
+  prisma: PrismaClient;
+  redis: CampusRedis;
+  clock: Clock;
+  daysAhead: number;
+}): Promise<MaintenanceSummary> {
+  await deps.prisma.$transaction([
+    deps.prisma.metricEvent.deleteMany(),
+    deps.prisma.feedback.deleteMany(),
+    deps.prisma.redirect.deleteMany(),
+    deps.prisma.riskEvent.deleteMany(),
+    deps.prisma.pickupToken.deleteMany(),
+    deps.prisma.groupMember.deleteMany(),
+    deps.prisma.order.deleteMany(),
+    deps.prisma.group.deleteMany(),
+    deps.prisma.slot.deleteMany(),
+    deps.prisma.hub.deleteMany(),
+    deps.prisma.campus.deleteMany(),
+  ]);
+
+  const existingSlotKeys = await deps.redis.keys("slot:*:booked");
+  const keysToDelete = [
+    ...existingSlotKeys,
+    "demo:clock:offsetMs",
+    "risk:tick:lock",
+    "risk:tick:lazy:gate",
+    "risk:lastrun",
+  ];
+  if (keysToDelete.length > 0) {
+    await deps.redis.del(...keysToDelete);
+  }
+
+  return runMaintenance(deps);
+}

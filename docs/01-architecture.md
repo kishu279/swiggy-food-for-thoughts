@@ -100,6 +100,9 @@ CREATED|CONFIRMED|ASSIGNED --cancel--> CANCELLED (terminal)
 | `GET /metrics/summary` | any | Aggregated counts | 200 | 400 `VALIDATION_ERROR` |
 | `POST /demo/clock/advance` | hub | Advance `OffsetClock` (`DEMO_CONTROLS=true`) | 200 | 400, 403, 404 |
 | `POST /demo/risk/tick` | hub | Trigger `runRiskTick` (`DEMO_CONTROLS=true`) | 200 | 403, 404 |
+| `POST /internal/maintenance` | bearer | Ensure demo hubs/slots (`Asia/Kolkata`) & reconcile counters | 200 | 401 |
+| `POST /internal/risk-tick` | bearer | Run `runRiskTick` (no-op when `RISK_TICK_MODE=off`) | 200 | 401 |
+| `POST /internal/demo-reset` | bearer | Truncate and reseed demo tables (`DEMO_RESET_ENABLED=true`) | 200 | 401, 404 |
 
 All request and response bodies are zod schemas exported from `packages/shared`.
 Error body is always `{ code: string, message: string }` (never a stack trace; unknown routes return 404 `NOT_FOUND`).

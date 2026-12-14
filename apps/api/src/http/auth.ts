@@ -151,3 +151,39 @@ export function requireRole(
     next();
   };
 }
+
+export function constantTimeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) {
+    return false;
+  }
+  return timingSafeEqual(bufA, bufB);
+}
+
+export function requireInternalToken(config: AppConfig): RequestHandler {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const expected = config.INTERNAL_TOKEN;
+    const header = req.headers.authorization;
+    if (!expected || !header) {
+      next(new DomainError("UNAUTHENTICATED", "Unauthorized"));
+      return;
+    }
+    const spaceIdx = header.indexOf(" ");
+    if (spaceIdx <= 0) {
+      next(new DomainError("UNAUTHENTICATED", "Unauthorized"));
+      return;
+    }
+    const scheme = header.slice(0, spaceIdx);
+    const provided = header.slice(spaceIdx + 1);
+    if (scheme !== "Bearer" || provided.length === 0) {
+      next(new DomainError("UNAUTHENTICATED", "Unauthorized"));
+      return;
+    }
+    if (!constantTimeEquals(provided, expected)) {
+      next(new DomainError("UNAUTHENTICATED", "Unauthorized"));
+      return;
+    }
+    next();
+  };
+}

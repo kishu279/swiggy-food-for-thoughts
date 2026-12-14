@@ -21,6 +21,7 @@ import { assignSlotBatch } from "../dispatch/batch.js";
 import type { EventBus } from "../domain/events.js";
 import { submitFeedback } from "../domain/feedback.js";
 import { getGroupForSession, joinGroup } from "../domain/groups.js";
+import { resetAndReseedDemo, runMaintenance } from "../domain/maintenance.js";
 import { getMetricsSummary } from "../domain/metrics.js";
 import {
   listHubOrders,
@@ -46,6 +47,7 @@ import type { SwiggyPort } from "../swiggy/port.js";
 import {
   createDemoAuthHandler,
   createLogoutHandler,
+  requireInternalToken,
   requireRole,
   type AuthenticatedRequest,
 } from "./auth.js";
@@ -521,6 +523,74 @@ export function createApiRouter(deps: RouterDeps): Router {
             logger: deps.logger,
             ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
             ...(deps.drafter ? { drafter: deps.drafter } : {}),
+          });
+          res.status(200).json(result);
+        } catch (err) {
+          next(err);
+        }
+      },
+    );
+  }
+
+  router.post(
+    "/internal/maintenance",
+    requireInternalToken(deps.config),
+    async (_req, res: Response, next: NextFunction) => {
+      try {
+        const result = await runMaintenance({
+          prisma: deps.prisma,
+          redis: deps.redis,
+          clock: deps.clock,
+          daysAhead: deps.config.MAINTENANCE_SLOT_DAYS,
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/internal/risk-tick",
+    requireInternalToken(deps.config),
+    async (_req, res: Response, next: NextFunction) => {
+      try {
+        if (deps.config.RISK_TICK_MODE === "off") {
+          res.status(200).json({
+            skipped: true,
+            failedCount: 0,
+            warnedCount: 0,
+            redirectedCount: 0,
+          });
+          return;
+        }
+        const result = await runRiskTick({
+          prisma: deps.prisma,
+          redis: deps.redis,
+          config: deps.config,
+          clock: deps.clock,
+          logger: deps.logger,
+          ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+          ...(deps.drafter ? { drafter: deps.drafter } : {}),
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  if (deps.config.DEMO_RESET_ENABLED) {
+    router.post(
+      "/internal/demo-reset",
+      requireInternalToken(deps.config),
+      async (_req, res: Response, next: NextFunction) => {
+        try {
+          const result = await resetAndReseedDemo({
+            prisma: deps.prisma,
+            redis: deps.redis,
+            clock: deps.clock,
+            daysAhead: deps.config.MAINTENANCE_SLOT_DAYS,
           });
           res.status(200).json(result);
         } catch (err) {
