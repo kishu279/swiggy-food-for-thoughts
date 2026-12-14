@@ -51,6 +51,7 @@ import {
   requireRole,
   type AuthenticatedRequest,
 } from "./auth.js";
+import { createIpRateLimiter } from "./rate-limit.js";
 
 export interface RouterDeps {
   config: AppConfig;
@@ -61,10 +62,42 @@ export interface RouterDeps {
   logger: Logger;
   eventBus?: EventBus;
   drafter?: RiskMessageDrafter;
+  rateLimitEnabled?: boolean;
 }
 
 export function createApiRouter(deps: RouterDeps): Router {
   const router = Router();
+  const rateLimitEnabled =
+    deps.rateLimitEnabled ??
+    (deps.config.NODE_ENV !== "test" || deps.config.DEPLOY_TARGET === "vercel");
+
+  const authRateLimiter = createIpRateLimiter({
+    redis: deps.redis,
+    clock: deps.clock,
+    logger: deps.logger,
+    bucket: "auth-demo",
+    maxRequests: 10,
+    windowSeconds: 60,
+    enabled: rateLimitEnabled,
+  });
+  const orderRateLimiter = createIpRateLimiter({
+    redis: deps.redis,
+    clock: deps.clock,
+    logger: deps.logger,
+    bucket: "orders-create",
+    maxRequests: 20,
+    windowSeconds: 60,
+    enabled: rateLimitEnabled,
+  });
+  const scanRateLimiter = createIpRateLimiter({
+    redis: deps.redis,
+    clock: deps.clock,
+    logger: deps.logger,
+    bucket: "hub-scan",
+    maxRequests: 60,
+    windowSeconds: 60,
+    enabled: rateLimitEnabled,
+  });
 
   if (deps.clock.sync) {
     router.use((_req, _res, next) => {
@@ -80,11 +113,18 @@ export function createApiRouter(deps: RouterDeps): Router {
       HealthDtoSchema.parse({
         ok: true,
         demoControls: deps.config.DEMO_CONTROLS,
+        deployTarget: deps.config.DEPLOY_TARGET,
+        riskTickMode: deps.config.RISK_TICK_MODE,
+        staffCodeRequired: Boolean(deps.config.DEMO_STAFF_CODE),
       }),
     );
   });
 
-  router.post("/auth/demo", createDemoAuthHandler(deps.config));
+  router.post(
+    "/auth/demo",
+    authRateLimiter,
+    createDemoAuthHandler(deps.config),
+  );
   router.post("/auth/logout", createLogoutHandler(deps.config));
 
   router.get(
@@ -156,6 +196,7 @@ export function createApiRouter(deps: RouterDeps): Router {
 
   router.post(
     "/orders",
+    orderRateLimiter,
     requireRole(deps.config, "student"),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
@@ -426,6 +467,7 @@ export function createApiRouter(deps: RouterDeps): Router {
 
   router.post(
     "/hub/scan",
+    scanRateLimiter,
     requireRole(deps.config, "hub"),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {

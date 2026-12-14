@@ -22,6 +22,7 @@ export interface AppDeps {
   logger: Logger;
   eventBus?: EventBus;
   drafter?: RiskMessageDrafter;
+  rateLimit?: boolean;
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -43,7 +44,11 @@ export function createApp(deps: AppDeps): Express {
       }),
     );
   }
-  app.use(express.json());
+  app.use(express.json({ limit: "100kb" }));
+
+  const rateLimitEnabled =
+    deps.rateLimit ??
+    (deps.config.NODE_ENV !== "test" || deps.config.DEPLOY_TARGET === "vercel");
 
   const router = createApiRouter({
     config: deps.config,
@@ -52,6 +57,7 @@ export function createApp(deps: AppDeps): Express {
     swiggy: deps.swiggy,
     clock: deps.clock,
     logger: deps.logger,
+    rateLimitEnabled,
     ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
     ...(deps.drafter ? { drafter: deps.drafter } : {}),
   });

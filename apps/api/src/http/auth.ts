@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import * as crypto from "node:crypto";
 import {
   DemoAuthInputSchema,
   DomainError,
@@ -20,7 +20,25 @@ export interface AuthenticatedRequest extends Request {
 }
 
 function signPayload(payloadB64: string, secret: string): string {
-  return createHmac("sha256", secret).update(payloadB64).digest("base64url");
+  return crypto
+    .createHmac("sha256", secret)
+    .update(payloadB64)
+    .digest("base64url");
+}
+
+export function constantTimeSecretMatch(
+  provided: string,
+  expected: string,
+): boolean {
+  const hashA = crypto
+    .createHmac("sha256", "campus-drop-secret-compare")
+    .update(provided, "utf8")
+    .digest();
+  const hashB = crypto
+    .createHmac("sha256", "campus-drop-secret-compare")
+    .update(expected, "utf8")
+    .digest();
+  return crypto.timingSafeEqual(hashA, hashB);
 }
 
 export function createSessionToken(
@@ -48,7 +66,7 @@ export function verifySessionToken(
   const sigBuf = Buffer.from(sig, "utf8");
   const expectedBuf = Buffer.from(expectedSig, "utf8");
   if (sigBuf.length !== expectedBuf.length) return null;
-  if (!timingSafeEqual(sigBuf, expectedBuf)) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
 
   try {
     const raw = JSON.parse(
@@ -89,6 +107,15 @@ export function createDemoAuthHandler(config: AppConfig): RequestHandler {
   return (req: Request, res: Response, next: NextFunction): void => {
     try {
       const input = DemoAuthInputSchema.parse(req.body);
+      if (input.role !== "student" && config.DEMO_STAFF_CODE !== undefined) {
+        if (
+          !input.staffCode ||
+          !constantTimeSecretMatch(input.staffCode, config.DEMO_STAFF_CODE)
+        ) {
+          throw new DomainError("UNAUTHENTICATED", "Invalid demo credentials");
+        }
+      }
+
       const session: DemoSession =
         input.role === "student"
           ? { role: "student", studentId: input.studentId ?? "student-1" }
@@ -98,6 +125,7 @@ export function createDemoAuthHandler(config: AppConfig): RequestHandler {
                 ...(input.riderId ? { riderId: input.riderId } : {}),
               }
             : { role: input.role };
+
       const token = createSessionToken(session, config.COOKIE_SECRET);
       res.cookie(SESSION_COOKIE_NAME, token, {
         httpOnly: true,
@@ -152,15 +180,6 @@ export function requireRole(
   };
 }
 
-export function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) {
-    return false;
-  }
-  return timingSafeEqual(bufA, bufB);
-}
-
 export function requireInternalToken(config: AppConfig): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const expected = config.INTERNAL_TOKEN;
@@ -180,7 +199,7 @@ export function requireInternalToken(config: AppConfig): RequestHandler {
       next(new DomainError("UNAUTHENTICATED", "Unauthorized"));
       return;
     }
-    if (!constantTimeEquals(provided, expected)) {
+    if (!constantTimeSecretMatch(provided, expected)) {
       next(new DomainError("UNAUTHENTICATED", "Unauthorized"));
       return;
     }

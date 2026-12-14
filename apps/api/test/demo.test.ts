@@ -101,7 +101,13 @@ describe("Demo Controls & OffsetClock", () => {
     });
 
     const hOff = await request(offApp).get("/health").expect(200);
-    expect(hOff.body).toEqual({ ok: true, demoControls: false });
+    expect(hOff.body).toEqual({
+      ok: true,
+      demoControls: false,
+      deployTarget: "local",
+      riskTickMode: "interval",
+      staffCodeRequired: false,
+    });
 
     await request(offApp)
       .post("/demo/clock/advance")
@@ -120,7 +126,13 @@ describe("Demo Controls & OffsetClock", () => {
     });
 
     const hOn = await request(onApp).get("/health").expect(200);
-    expect(hOn.body).toEqual({ ok: true, demoControls: true });
+    expect(hOn.body).toEqual({
+      ok: true,
+      demoControls: true,
+      deployTarget: "local",
+      riskTickMode: "interval",
+      staffCodeRequired: false,
+    });
 
     const stuAgent = request.agent(onApp);
     await stuAgent

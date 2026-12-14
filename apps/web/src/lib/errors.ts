@@ -38,6 +38,7 @@ const FRIENDLY_ERROR_MESSAGES: Record<ErrorCode, string> = {
   SWIGGY_TIMEOUT: "Order placement took too long to respond. Please try again.",
   REDIS_UNAVAILABLE:
     "Live slot booking is temporarily unavailable. Please try again shortly.",
+  RATE_LIMITED: "You are making requests too quickly. Please wait a moment.",
   NOT_SUPPORTED: "This option is not available in this demo.",
   INTERNAL: "Something went wrong on our side. Please try again shortly.",
 };

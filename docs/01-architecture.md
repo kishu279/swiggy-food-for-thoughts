@@ -116,6 +116,7 @@ Error body is always `{ code: string, message: string }` (never a stack trace; u
 | `ILLEGAL_TRANSITION`, `SLOT_FULL`, `TOKEN_USED`, `ORDER_NOT_READY`, `FEEDBACK_NOT_ALLOWED`, `FEEDBACK_EXISTS`, `CONFLICT` | 409 |
 | `TOKEN_EXPIRED` | 410 |
 | `SWIGGY_REJECTED` | 422 |
+| `RATE_LIMITED` | 429 |
 | `NOT_SUPPORTED` | 501 |
 | `SWIGGY_UNAVAILABLE` | 502 |
 | `REDIS_UNAVAILABLE` | 503 |

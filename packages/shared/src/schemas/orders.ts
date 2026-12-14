@@ -59,6 +59,7 @@ export const DemoAuthInputSchema = z
     role: DemoRoleSchema,
     studentId: z.string().min(1).optional(),
     riderId: z.string().min(1).optional(),
+    staffCode: z.string().min(1).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.role === "rider" && !data.riderId) {
