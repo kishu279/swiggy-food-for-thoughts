@@ -192,14 +192,21 @@ Selection is rule-based on `READY` orders: `risk < T_WARN` → `NO_ACTION`; `T_W
 | `PORT` | HTTP server port | `3000` |
 | `NODE_ENV` | Runtime environment | `development` |
 | `LOG_LEVEL` | Pino log level | `info` |
+| `DEPLOY_TARGET` | Runtime target (`local` \| `vercel`) | `local` |
+| `API_BASE_PATH` | URL prefix for HTTP & Socket.IO (default `""` local, `"/api"` vercel) | `/api` |
+| `RISK_TICK_MODE` | Scorer schedule mode (`interval` \| `lazy` \| `off`) | `lazy` |
 | `DATABASE_URL` | Postgres | `postgresql://…` |
 | `REDIS_URL` | Redis | `redis://localhost:6379` |
+| `DB_POOL_MAX` | Max `pg` connections per API instance (default `5` local, `2` vercel) | `2` |
 | `COOKIE_SECRET` | Demo cookie HMAC key (32+ chars) | generated |
-| `WEB_ORIGIN` | Allowed CORS/Socket origin for web app | `http://localhost:5173` |
+| `WEB_ORIGIN` | Allowed CORS/Socket origin when web & API are cross-origin (optional same-origin) | `http://localhost:5173` |
 | `QR_SECRET` | HMAC key (32+ chars) | generated |
+| `INTERNAL_TOKEN` | Bearer token (32+ chars, required on Vercel) for `/internal/*` | generated |
+| `DEMO_STAFF_CODE` | Access code (8+ chars, required on Vercel) for `rider`/`hub` demo login | chosen locally |
 | `QR_GRACE_MINUTES` | Token life after slot end | `15` |
 | `HOLD_MINUTES` | Default minutes past `slot.endsAt` for `Order.holdUntil` | `15` |
 | `MAX_HOLD_MINUTES` | Max minutes past `slot.endsAt` for `EXTEND_HOLD` | `30` |
+| `MAINTENANCE_SLOT_DAYS` | Days ahead (Asia/Kolkata) ensured by `maintenance` & `seed:demo` | `2` |
 | `SWIGGY_ADAPTER` | `mock` or `mcp` | `mock` |
 | `AI_REDIRECT_ENABLED` | LLM drafting flag | `false` |
 | `AI_BASE_URL` | OpenAI-compatible base URL | `https://...` |
@@ -208,6 +215,7 @@ Selection is rule-based on `READY` orders: `risk < T_WARN` → `NO_ACTION`; `T_W
 | `AI_TIMEOUT_MS` | LLM call timeout | `2000` |
 | `RISK_JOB_INTERVAL_MS` | Scorer cadence | `30000` |
 | `DEMO_CONTROLS` | Enable `/demo/*` routes | `false` |
+| `DEMO_RESET_ENABLED` | Enable `POST /internal/demo-reset` | `false` |
 
 ## 10. Non-functional targets (verify, do not assume)
 
