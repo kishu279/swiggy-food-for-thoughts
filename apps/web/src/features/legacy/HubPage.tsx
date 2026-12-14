@@ -8,6 +8,10 @@ import {
   scanHubToken,
   triggerDemoRiskTick,
 } from "../../lib/api.js";
+import {
+  usePollingRefetch,
+  useRealtimeConnectionState,
+} from "../../lib/hooks.js";
 
 export function HubPage() {
   const [orders, setOrders] = useState<OrderDto[]>([]);
@@ -17,11 +21,14 @@ export function HubPage() {
   const [demoStatus, setDemoStatus] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const connectionState = useRealtimeConnectionState();
 
   async function reload() {
     const loaded = await fetchHubOrders();
     setOrders(loaded);
   }
+
+  usePollingRefetch(connectionState === "polling", reload);
 
   useEffect(() => {
     let active = true;

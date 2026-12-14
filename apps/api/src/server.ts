@@ -29,6 +29,8 @@ export async function createServer(
     publishOrderStatus: (event) => activeBus.publishOrderStatus(event),
     publishGroupUpdated: (event) => activeBus.publishGroupUpdated(event),
     publishRiskRedirect: (event) => activeBus.publishRiskRedirect(event),
+    flush: (logger) =>
+      activeBus.flush ? activeBus.flush(logger) : Promise.resolve(),
   };
 
   const app = createApp({ ...deps, eventBus: lazyBus });

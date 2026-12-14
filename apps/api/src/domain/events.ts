@@ -26,6 +26,7 @@ export interface EventBus {
   publishOrderStatus(event: OrderStatusEvent): Promise<void> | void;
   publishGroupUpdated(event: GroupUpdatedEvent): Promise<void> | void;
   publishRiskRedirect(event: RiskRedirectEvent): Promise<void> | void;
+  flush?(logger: Logger): Promise<void>;
 }
 
 export const noopEventBus: EventBus = {
@@ -102,6 +103,10 @@ export class AfterCommitQueue {
     const risks = this.riskEvents.splice(0, this.riskEvents.length);
     this.groupEvents.clear();
 
+    if (orders.length === 0 && groups.length === 0 && risks.length === 0) {
+      return;
+    }
+
     for (const event of orders) {
       await safePublishOrderStatus(eventBus, logger, event);
     }
@@ -110,6 +115,9 @@ export class AfterCommitQueue {
     }
     for (const event of risks) {
       await safePublishRiskRedirect(eventBus, logger, event);
+    }
+    if (eventBus.flush) {
+      await eventBus.flush(logger);
     }
   }
 }

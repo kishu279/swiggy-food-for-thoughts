@@ -1,4 +1,6 @@
-export type SocketConnectionState = "connected" | "reconnecting" | "offline";
+import type { SocketConnectionState } from "../lib/realtime-mode.js";
+
+export type { SocketConnectionState };
 
 const LABELS: Record<
   SocketConnectionState,
@@ -6,6 +8,10 @@ const LABELS: Record<
 > = {
   connected: { label: "Live", colorVar: "var(--cd-success)" },
   reconnecting: { label: "Reconnecting", colorVar: "var(--cd-warning)" },
+  polling: {
+    label: "Live (updates every 5 s)",
+    colorVar: "var(--cd-info)",
+  },
   offline: { label: "Offline", colorVar: "var(--cd-danger)" },
 };
 

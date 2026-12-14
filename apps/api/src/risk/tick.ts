@@ -535,6 +535,7 @@ export async function runRiskTick(
             action: "EXTEND_HOLD",
             message: draft.message,
           });
+          await eventBus.flush?.(deps.logger);
         }
         continue;
       }
@@ -561,6 +562,7 @@ export async function runRiskTick(
           action: "NOTIFY_GROUP_MEMBER",
           message: draft.message,
         });
+        await eventBus.flush?.(deps.logger);
         continue;
       }
 

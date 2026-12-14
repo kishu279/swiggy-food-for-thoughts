@@ -24,7 +24,8 @@ import { NewOrderPage } from "./features/student/NewOrderPage.js";
 import { StudentHomePage } from "./features/student/StudentHomePage.js";
 import { StudentOrdersPage } from "./features/student/StudentOrdersPage.js";
 import { StudentTrackingPage } from "./features/student/StudentTrackingPage.js";
-import { useCampusSocket } from "./lib/hooks.js";
+import { DEMO_BANNER_ENABLED } from "./lib/api.js";
+import { RealtimeStatusContext, useCampusSocket } from "./lib/hooks.js";
 import {
   applyThemeMode,
   getInitialThemeMode,
@@ -108,77 +109,80 @@ function AppLayout() {
       navItems={getNavItems(session?.role ?? null)}
       connectionState={connectionState}
       themeMode={themeMode}
+      showDemoBanner={DEMO_BANNER_ENABLED}
       onToggleTheme={() =>
         setThemeMode((prev) => (prev === "dark" ? "light" : "dark"))
       }
       onLogout={() => void handleLogout()}
     >
-      <Routes>
-        <Route path="/" element={<RootRedirect />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/student"
-          element={
-            <RequireRole allowed={["student"]}>
-              <StudentHomePage />
-            </RequireRole>
-          }
-        />
-        <Route
-          path="/student/new"
-          element={
-            <RequireRole allowed={["student"]}>
-              <NewOrderPage />
-            </RequireRole>
-          }
-        />
-        <Route
-          path="/student/orders"
-          element={
-            <RequireRole allowed={["student"]}>
-              <StudentOrdersPage />
-            </RequireRole>
-          }
-        />
-        <Route
-          path="/student/orders/:id"
-          element={
-            <RequireRole allowed={["student"]}>
-              <StudentTrackingPage />
-            </RequireRole>
-          }
-        />
-        <Route
-          path="/orders"
-          element={<Navigate to="/student/orders" replace />}
-        />
-        <Route path="/orders/:id" element={<LegacyOrderRedirect />} />
-        <Route
-          path="/rider"
-          element={
-            <RequireRole allowed={["rider"]}>
-              <RiderPage />
-            </RequireRole>
-          }
-        />
-        <Route
-          path="/hub"
-          element={
-            <RequireRole allowed={["hub"]}>
-              <HubPage />
-            </RequireRole>
-          }
-        />
-        <Route
-          path="/metrics"
-          element={
-            <RequireRole allowed={["student", "rider", "hub"]}>
-              <MetricsPage />
-            </RequireRole>
-          }
-        />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <RealtimeStatusContext.Provider value={connectionState}>
+        <Routes>
+          <Route path="/" element={<RootRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/student"
+            element={
+              <RequireRole allowed={["student"]}>
+                <StudentHomePage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/student/new"
+            element={
+              <RequireRole allowed={["student"]}>
+                <NewOrderPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/student/orders"
+            element={
+              <RequireRole allowed={["student"]}>
+                <StudentOrdersPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/student/orders/:id"
+            element={
+              <RequireRole allowed={["student"]}>
+                <StudentTrackingPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/orders"
+            element={<Navigate to="/student/orders" replace />}
+          />
+          <Route path="/orders/:id" element={<LegacyOrderRedirect />} />
+          <Route
+            path="/rider"
+            element={
+              <RequireRole allowed={["rider"]}>
+                <RiderPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/hub"
+            element={
+              <RequireRole allowed={["hub"]}>
+                <HubPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/metrics"
+            element={
+              <RequireRole allowed={["student", "rider", "hub"]}>
+                <MetricsPage />
+              </RequireRole>
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </RealtimeStatusContext.Provider>
     </AppShell>
   );
 }

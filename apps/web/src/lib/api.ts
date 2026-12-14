@@ -13,7 +13,28 @@ import type {
   SlotDto,
 } from "@campus-drop/shared";
 
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+import { parseRealtimeMode, type RealtimeEnvMode } from "./realtime-mode.js";
+
+export const API_URL: string =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? "/api" : "http://localhost:3000");
+
+export const REALTIME_MODE: RealtimeEnvMode = parseRealtimeMode(
+  import.meta.env.VITE_REALTIME,
+);
+
+export const DEMO_BANNER_ENABLED: boolean =
+  import.meta.env.VITE_DEMO_BANNER === "true";
+
+export function resolveSocketPath(): string {
+  const configured = import.meta.env.VITE_SOCKET_PATH?.trim();
+  if (configured) return configured;
+  if (API_URL.startsWith("/")) {
+    const trimmed = API_URL.replace(/\/+$/, "");
+    return trimmed ? `${trimmed}/socket.io` : "/socket.io";
+  }
+  return "/socket.io";
+}
 
 export type {
   CreateFeedbackInput,
@@ -84,14 +105,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function demoLogin(
   role: DemoRole,
-  options?: { studentId?: string; riderId?: string },
+  options?: { studentId?: string; riderId?: string; staffCode?: string },
 ): Promise<void> {
+  const staffCode = options?.staffCode?.trim();
   const payload =
     role === "student"
       ? { role, studentId: options?.studentId ?? "stu-1" }
       : role === "rider"
-        ? { role, riderId: options?.riderId ?? "rider-1" }
-        : { role };
+        ? {
+            role,
+            riderId: options?.riderId ?? "rider-1",
+            ...(staffCode ? { staffCode } : {}),
+          }
+        : { role, ...(staffCode ? { staffCode } : {}) };
   await request<null>("/auth/demo", {
     method: "POST",
     body: JSON.stringify(payload),

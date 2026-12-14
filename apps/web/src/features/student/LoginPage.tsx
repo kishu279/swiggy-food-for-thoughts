@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import type { DemoRole } from "@campus-drop/shared";
 import { homePathForRole, useSession } from "../../app/session.js";
@@ -7,6 +7,7 @@ import { Button } from "../../components/Button.js";
 import { Card } from "../../components/Card.js";
 import { Input } from "../../components/Fields.js";
 import { Icon, type IconName } from "../../components/Icon.js";
+import { fetchHealth } from "../../lib/api.js";
 import { toFriendlyError } from "../../lib/errors.js";
 
 const ROLE_OPTIONS: ReadonlyArray<{
@@ -43,13 +44,31 @@ export function LoginPage() {
   const [selectedRole, setSelectedRole] = useState<DemoRole>("student");
   const [studentId, setStudentId] = useState("stu-1");
   const [riderId, setRiderId] = useState("rider-1");
+  const [staffCode, setStaffCode] = useState("");
+  const [staffCodeRequired, setStaffCodeRequired] = useState(false);
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
+  const [staffCodeError, setStaffCodeError] = useState<string | undefined>(
+    undefined,
+  );
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchHealth(controller.signal)
+      .then((h) => {
+        if (!controller.signal.aborted) {
+          setStaffCodeRequired(Boolean(h.staffCodeRequired));
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setFieldError(undefined);
+    setStaffCodeError(undefined);
     setSubmitError(null);
 
     if (selectedRole === "student" && studentId.trim().length === 0) {
@@ -60,12 +79,21 @@ export function LoginPage() {
       setFieldError("Enter your rider ID to continue.");
       return;
     }
+    if (
+      selectedRole !== "student" &&
+      staffCodeRequired &&
+      staffCode.trim().length === 0
+    ) {
+      setStaffCodeError("Enter the staff access code to continue.");
+      return;
+    }
 
     setSubmitting(true);
     try {
       await signIn(selectedRole, {
         studentId: studentId.trim(),
         riderId: riderId.trim(),
+        ...(staffCode.trim() ? { staffCode: staffCode.trim() } : {}),
       });
       navigate(homePathForRole(selectedRole), { replace: true });
     } catch (err) {
@@ -107,6 +135,7 @@ export function LoginPage() {
                 onClick={() => {
                   setSelectedRole(option.role);
                   setFieldError(undefined);
+                  setStaffCodeError(undefined);
                 }}
               >
                 <div className="cd-row-between">
@@ -154,6 +183,18 @@ export function LoginPage() {
               passes.
             </p>
           )}
+
+          {selectedRole !== "student" && staffCodeRequired ? (
+            <Input
+              label="Staff access code"
+              name="staffCode"
+              type="password"
+              value={staffCode}
+              onChange={(e) => setStaffCode(e.target.value)}
+              placeholder="Enter demo staff code"
+              error={staffCodeError}
+            />
+          ) : null}
 
           <Button type="submit" loading={submitting} block>
             <span>Continue</span>

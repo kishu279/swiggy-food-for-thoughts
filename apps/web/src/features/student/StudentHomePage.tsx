@@ -10,7 +10,11 @@ import { CardSkeleton } from "../../components/Skeleton.js";
 import { StatusChip } from "../../components/StatusChip.js";
 import { fetchOrders } from "../../lib/api.js";
 import { formatMoney, formatPickupWindow } from "../../lib/format.js";
-import { useAsyncResource } from "../../lib/hooks.js";
+import {
+  useAsyncResource,
+  usePollingRefetch,
+  useRealtimeConnectionState,
+} from "../../lib/hooks.js";
 
 function isActiveOrder(order: OrderDto): boolean {
   return (
@@ -33,6 +37,9 @@ export function StudentHomePage() {
     session?.actorId ?? "",
     Boolean(session),
   );
+
+  const connectionState = useRealtimeConnectionState();
+  usePollingRefetch(Boolean(session && connectionState === "polling"), reload);
 
   const activeOrder = (orders ?? []).find(isActiveOrder) ?? null;
 
