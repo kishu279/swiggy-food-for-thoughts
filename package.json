@@ -23,7 +23,8 @@
     "sim:calibrate": "tsx scripts/calibrate.ts",
     "impact": "tsx scripts/impact.ts",
     "impact:check": "tsx scripts/impact.ts --check",
-    "impact:test": "tsx --test scripts/impact-core.test.ts"
+    "impact:test": "tsx --test scripts/impact-core.test.ts",
+    "seed:demo": "node --env-file-if-exists=.env --import tsx scripts/seed-demo.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

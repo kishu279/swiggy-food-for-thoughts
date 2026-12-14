@@ -24,9 +24,9 @@
 
 | Hub ID | Display name | Approx lat | Approx lng | Slot windows (Asia/Kolkata) | Meal peaks | Source |
 |---|---|---|---|---|---|---|
-| `hub-gate` | | | | | | |
-| `hub-hostel` | | | | | | |
-| `hub-library` | | | | | | |
+| `hub-gate` | Main hostel gate | | | 12:30-14:30, 19:30-21:30 (20-min, cap 8, ASSUMPTION) | Lunch / Dinner (ASSUMPTION) | Hub name: survey, Dec 2026; slot windows: ASSUMPTION |
+| `hub-hostel` | Hostel reception / security desk | | | 12:30-14:30, 19:30-21:30 (20-min, cap 8, ASSUMPTION) | Lunch / Dinner (ASSUMPTION) | Hub name: survey, Dec 2026; slot windows: ASSUMPTION |
+| `hub-library` | Hostel block lobby | | | 12:30-14:30, 19:30-21:30 (20-min, cap 8, ASSUMPTION) | Lunch / Dinner (ASSUMPTION) | Hub name: survey, Dec 2026; slot windows: ASSUMPTION |
 
 ---
 
