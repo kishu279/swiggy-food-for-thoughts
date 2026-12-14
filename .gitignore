@@ -8,3 +8,4 @@ coverage
 docs/progress/screens/*.png
 test-results
 playwright-report
+/api/

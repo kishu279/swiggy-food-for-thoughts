@@ -1,0 +1,54 @@
+$ tsx scripts/vercel-local.ts --smoke
+$ pnpm --filter @campus-drop/api exec prisma generate
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+
+✔ Generated Prisma Client (v7.10.1) to ./../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@22.20.5_@types+react-dom@19.3.0_@types+_d73f978357e325ae461fd33209598177/node_modules/@prisma/client in 117ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+
+  api/index.mjs       8.3mb ⚠️
+  api/index.mjs.map  11.5mb
+
+⚡ Done in 180ms
+$ vite build && node ../../scripts/check-bundle.mjs
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 230 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.39 kB │ gzip:   0.27 kB
+dist/assets/index-BSnVO_Xt.css   15.52 kB │ gzip:   3.40 kB
+dist/assets/index-CN4nbu7K.js   663.90 kB │ gzip: 195.24 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 229ms
+Web JS bundle report:
+  index-CN4nbu7K.js: 648.34 kB raw | 188.62 kB gzip
+Total JS: 648.34 kB raw | 188.62 kB gzip (budget: 250.00 kB)
+VERCEL_LOCAL_LISTENING http://127.0.0.1:3080
+VERCEL_LOCAL_READY url=http://127.0.0.1:3080 deployTarget=vercel riskTickMode=lazy
+GET /api/health                  | 200    |   13 ms | deployTarget=vercel riskTickMode=lazy
+GET /                            | 200    |    3 ms | htmlBytes=396
+GET /assets/index-CN4nbu7K.js    | 200    |    3 ms | application/javascript; charset=utf-8
+POST /api/auth/demo (smoke-s1)   | 204    |    9 ms | cookie ok
+POST /api/auth/demo (smoke-r1)   | 204    |    3 ms | cookie ok
+POST /api/auth/demo (hub)        | 204    |    3 ms | cookie ok
+GET /api/hubs                    | 200    |    7 ms | count=3 selected=hub-gate
+GET /api/slots                   | 200    |   15 ms | slot=hub-gate-20261214-1950 remaining=8
+GET /api/restaurants             | 200    |    5 ms | count=5
+POST /api/orders                 | 201    |   42 ms | orderId=ord-39719acc-f3ee-4270-941f-d40ab2b1e8a0 groupId=grp-90051c26-7654-474b-aeca-ec60d3a4b28c
+POST /api/dispatch/.../assign    | 200    |   16 ms | assignedCount=1
+WS order.status                  | OK     |    0 ms | received ASSIGNED over websocket
+POST /api/rider/.../arrive       | 200    |   12 ms | transitioned=1
+POST /api/hub/orders/.../ready   | 200    |   25 ms | status=READY
+GET /api/orders/.../qr           | 200    |    5 ms | token issued (redacted)
+POST /api/hub/scan               | 200    |   15 ms | status=PICKED_UP
+POST /api/feedback               | 201    |    7 ms | rating=5

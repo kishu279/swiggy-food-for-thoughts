@@ -30,6 +30,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   SWIGGY_UNAVAILABLE: 502,
   REDIS_UNAVAILABLE: 503,
   SWIGGY_TIMEOUT: 504,
+  RATE_LIMITED: 429,
   INTERNAL: 500,
 };
 
@@ -43,6 +44,29 @@ export function mapErrorToHttp(err: unknown): {
       status: STATUS_BY_CODE[err.code],
       code: err.code,
       message: err.message,
+    };
+  }
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    ((err as { type?: unknown }).type === "entity.too.large" ||
+      (err as { status?: unknown }).status === 413)
+  ) {
+    return {
+      status: 413,
+      code: "VALIDATION_ERROR",
+      message: "Request body exceeds size limit",
+    };
+  }
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    (err as { type?: unknown }).type === "entity.parse.failed"
+  ) {
+    return {
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: "Malformed JSON request body",
     };
   }
   if (err instanceof ZodError) {

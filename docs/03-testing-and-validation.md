@@ -130,6 +130,20 @@ Rules:
 - `T-E2E-01` happy path from order to `PICKED_UP`
 - `T-E2E-02` one forced no-show reaches `REDIRECTED`, then `PICKED_UP` at the new hub
 
+**Vercel Deployment (P10)**
+- `T-DP-01` `API_BASE_PATH="/api"` mounts HTTP routes and Socket.IO under `/api` (root returns 404); `NODE_ENV="production"` sets `Secure; HttpOnly; SameSite=Lax` cookies; unset `WEB_ORIGIN` omits CORS headers
+- `T-DP-02` production env guards fail fast on placeholder, short, or duplicate secrets, missing `INTERNAL_TOKEN`/`DEMO_STAFF_CODE` on `DEPLOY_TARGET=vercel`, or incomplete AI config when `AI_REDIRECT_ENABLED=true`, without printing secret values
+- `T-DP-03` `/internal/*` routes require `Bearer <INTERNAL_TOKEN>` checked via `timingSafeEqual` (401 on wrong/missing, token redacted in pino logs); `/internal/maintenance` is idempotent; `/internal/demo-reset` is gated by `DEMO_RESET_ENABLED=true`
+- `T-DP-04` two `createServer` instances with `@socket.io/redis-adapter` + Redis flush fan out `order.status` across instances
+- `T-DP-05` two `RedisOffsetClock` instances synchronize demo clock offset via Redis across `/demo/clock/advance`
+- `T-DP-06` `RISK_TICK_MODE=lazy` executes at most one tick per interval across 50 concurrent hub/rider reads, `off` executes none, and failing ticks never fail the HTTP response
+- `T-DP-07` `DEMO_STAFF_CODE` required for rider and hub login (`timingSafeEqual`, 401 on wrong/missing); student login requires no staff code
+- `T-DP-08` per-IP fixed-window rate limiter enforces 429 `RATE_LIMITED` + `Retry-After` behind `trust proxy`, exempts `/health`, fails open when Redis is unreachable, and enforces 100 kB body limit (`413`)
+- `T-DP-09` date-relative IST slot generator handles IST day boundaries and month/year rollover (`Dec 31 -> Jan 1`) idempotently
+- `T-DP-10` web realtime state machine downgrades `auto` after 5 s timeout / 3 failures to `polling`, caps reconnect backoff at 30 s, keeps `ws` out of polling, and keeps `poll` from opening sockets
+- `T-DP-11` Playwright E2E with `VITE_REALTIME=poll` and `VITE_DEMO_BANNER=true` opens zero WebSockets, shows `"Demo with fictional data"` and `"Live (updates every 5 s)"`, and reflects status changes live within 8 s
+- `T-DP-12` `scripts/smoke-remote.ts` refuses non-HTTPS non-localhost URLs and missing `SMOKE_CONFIRM=yes`, runs end-to-end against `pnpm vercel:local`, and leaks zero secrets/cookies/tokens in output
+
 ## 3. Gates are commands, not opinions
 
 Every phase's PASS condition in `docs/02-phases.md` is observable output. When you report a result, paste the output. "It should work" is not a result.

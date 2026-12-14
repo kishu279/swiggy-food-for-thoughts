@@ -1,0 +1,69 @@
+$ tsx scripts/ui-seed.ts
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "campus_drop_e2e", schema "public" at "localhost:5432"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ui-seed complete on campus_drop_e2e (s1..s6 seeded across all OrderStatus states + full/low slots).
+$ tsx scripts/ui-test.ts
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "campus_drop_e2e", schema "public" at "localhost:5432"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+$ vite build && node ../../scripts/check-bundle.mjs
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 227 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.39 kB │ gzip:   0.26 kB
+dist/assets/index-BSnVO_Xt.css   15.52 kB │ gzip:   3.40 kB
+dist/assets/index-DcCTVgwt.js   447.25 kB │ gzip: 138.67 kB
+
+✓ built in 172ms
+Web JS bundle report:
+  index-DcCTVgwt.js: 436.77 kB raw | 133.98 kB gzip
+Total JS: 436.77 kB raw | 133.98 kB gzip (budget: 250.00 kB)
+  ➜  Local:   http://127.0.0.1:4173/
+  ➜  press h + enter to show help
+
+Running 5 tests using 1 worker
+
+  ✓  1 e2e/student-ui.spec.ts:99:3 › Student UI End-to-End Smoke › T-UI-03 student login lands on home with zero console errors and zero failed requests (260ms)
+  ✓  2 e2e/student-ui.spec.ts:137:3 › Student UI End-to-End Smoke › T-UI-04 full new-order flow creates order with items and opens tracking page (557ms)
+  ✓  3 e2e/student-ui.spec.ts:170:3 › Student UI End-to-End Smoke › T-UI-05 full slot is disabled and SLOT_FULL error keeps the cart intact (538ms)
+  ✓  4 e2e/student-ui.spec.ts:220:3 › Student UI End-to-End Smoke › T-UI-06 hub dispatch update changes student tracking chip live without reload (457ms)
+  ✓  5 e2e/student-ui.spec.ts:260:3 › Student UI End-to-End Smoke › T-UI-07 accessibility checks pass across every student page (498ms)
+
+  5 passed (2.8s)
+$ vite build && node ../../scripts/check-bundle.mjs
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 227 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.39 kB │ gzip:   0.27 kB
+dist/assets/index-BSnVO_Xt.css   15.52 kB │ gzip:   3.40 kB
+dist/assets/index-MLxHNQ7P.js   447.25 kB │ gzip: 138.67 kB
+
+✓ built in 176ms
+Web JS bundle report:
+  index-MLxHNQ7P.js: 436.77 kB raw | 133.98 kB gzip
+Total JS: 436.77 kB raw | 133.98 kB gzip (budget: 250.00 kB)
+  ➜  Local:   http://127.0.0.1:4173/
+  ➜  press h + enter to show help
+
+Running 1 test using 1 worker
+
+  ✓  1 e2e/realtime-poll.spec.ts:6:3 › Realtime Polling Fallback & Demo Banner › T-DP-11 poll mode opens zero websockets, shows polling indicator and demo banner, and updates live within 8s (526ms)
+
+  1 passed (936ms)

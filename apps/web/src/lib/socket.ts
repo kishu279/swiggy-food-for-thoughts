@@ -8,7 +8,8 @@ import {
   SOCKET_EVENTS,
 } from "@campus-drop/shared";
 import { io, type Socket } from "socket.io-client";
-import { API_URL } from "./api.js";
+import { API_URL, resolveSocketPath } from "./api.js";
+import { WS_RECONNECT_BASE_MS, WS_RECONNECT_MAX_MS } from "./realtime-mode.js";
 
 export interface RoomJoinAck {
   ok: boolean;
@@ -18,10 +19,17 @@ export interface RoomJoinAck {
 }
 
 export function createCampusSocket(): Socket {
-  return io(API_URL, {
+  const options = {
+    path: resolveSocketPath(),
     withCredentials: true,
-    transports: ["websocket", "polling"],
-  });
+    transports: ["websocket"],
+    reconnectionDelay: WS_RECONNECT_BASE_MS,
+    reconnectionDelayMax: WS_RECONNECT_MAX_MS,
+  };
+  if (API_URL.startsWith("/")) {
+    return io(options);
+  }
+  return io(API_URL, options);
 }
 
 export function joinRoom(socket: Socket, room: string): Promise<RoomJoinAck> {

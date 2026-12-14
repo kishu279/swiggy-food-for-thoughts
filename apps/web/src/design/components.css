@@ -260,3 +260,13 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.cd-demo-banner {
+  background: var(--cd-info-soft);
+  color: var(--cd-info-text);
+  border-bottom: 1px solid var(--cd-border);
+  text-align: center;
+  padding: 6px var(--cd-space-4);
+  font-size: 0.85rem;
+  font-weight: 600;
+}

@@ -18,7 +18,7 @@ interface SessionContextValue {
   session: DemoSessionInfo | null;
   signIn: (
     role: DemoRole,
-    options?: { studentId?: string; riderId?: string },
+    options?: { studentId?: string; riderId?: string; staffCode?: string },
   ) => Promise<void>;
   signOut: () => Promise<void>;
   clearSession: () => void;
@@ -45,7 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (
       role: DemoRole,
-      options?: { studentId?: string; riderId?: string },
+      options?: { studentId?: string; riderId?: string; staffCode?: string },
     ) => {
       await demoLogin(role, options);
       if (role === "student") {

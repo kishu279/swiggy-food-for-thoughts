@@ -14,7 +14,10 @@ import {
   fetchSlots,
 } from "../../lib/api.js";
 import { friendlyMessage, toFriendlyError } from "../../lib/errors.js";
-import { useAsyncResource } from "../../lib/hooks.js";
+import {
+  useAsyncResource,
+  useRealtimeConnectionState,
+} from "../../lib/hooks.js";
 import { ReviewSection } from "./NewOrderReview.js";
 import {
   HubSection,
@@ -93,12 +96,13 @@ export function NewOrderPage() {
     }
   }, []);
 
+  const isPolling = useRealtimeConnectionState() === "polling";
   useEffect(() => {
     if (!selectedHubId) return;
     void loadSlots(selectedHubId, true);
     const intervalId = window.setInterval(
       () => void loadSlots(selectedHubId, false),
-      10_000,
+      isPolling ? 5_000 : 10_000,
     );
     const onFocus = () => void loadSlots(selectedHubId, false);
     window.addEventListener("focus", onFocus);
@@ -107,7 +111,7 @@ export function NewOrderPage() {
       window.clearInterval(intervalId);
       window.removeEventListener("focus", onFocus);
     };
-  }, [selectedHubId, loadSlots]);
+  }, [selectedHubId, loadSlots, isPolling]);
 
   const activeRestaurant = useMemo(
     () =>

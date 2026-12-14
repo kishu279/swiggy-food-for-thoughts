@@ -19,7 +19,7 @@ import {
   type PickupQrDto,
 } from "../../lib/api.js";
 import { toFriendlyError } from "../../lib/errors.js";
-import { useCampusSocket } from "../../lib/hooks.js";
+import { useTrackingRealtime } from "../../lib/hooks.js";
 import { FeedbackSection } from "./FeedbackSheet.js";
 import {
   AnonymousGroupCard,
@@ -106,7 +106,7 @@ export function StudentTrackingPage() {
     order?.groupId ? `group:${order.groupId}` : "",
   ].filter(Boolean);
 
-  useCampusSocket(
+  useTrackingRealtime(
     rooms,
     {
       onOrderStatus: (payload) => {
@@ -133,10 +133,8 @@ export function StudentTrackingPage() {
         setRedirectToast(payload.message);
         void loadOrderData();
       },
-      onReconnect: () => {
-        void loadOrderData();
-      },
     },
+    loadOrderData,
     Boolean(session && id),
   );
 

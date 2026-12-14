@@ -18,6 +18,7 @@ export function AppShell({
   navItems,
   connectionState,
   themeMode,
+  showDemoBanner = false,
   onToggleTheme,
   onLogout,
   children,
@@ -27,6 +28,7 @@ export function AppShell({
   navItems: readonly NavItem[];
   connectionState: SocketConnectionState;
   themeMode: "light" | "dark";
+  showDemoBanner?: boolean;
   onToggleTheme: () => void;
   onLogout?: () => void;
   children: ReactNode;
@@ -38,6 +40,12 @@ export function AppShell({
       <a href="#main-content" className="cd-skip-link">
         Skip to main content
       </a>
+
+      {showDemoBanner ? (
+        <div className="cd-demo-banner" role="status">
+          Demo with fictional data
+        </div>
+      ) : null}
 
       <header className="cd-topbar">
         <NavLink to="/" className="cd-brand">

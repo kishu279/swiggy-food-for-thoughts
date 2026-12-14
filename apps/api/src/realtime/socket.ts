@@ -117,6 +117,8 @@ async function canJoinRoom(
   return order !== null && order.studentId === session.studentId;
 }
 
+const PUBLISH_FLUSH_TIMEOUT_MS = 500;
+
 export class SocketEventBus implements EventBus {
   constructor(
     private readonly io: Server<
@@ -125,6 +127,7 @@ export class SocketEventBus implements EventBus {
       Record<string, never>,
       SocketData
     >,
+    private readonly pubClient?: Redis,
   ) {}
 
   publishOrderStatus(event: OrderStatusEvent): void {
@@ -164,6 +167,27 @@ export class SocketEventBus implements EventBus {
       .to(`order:${event.orderId}`)
       .emit(SOCKET_EVENTS.RISK_REDIRECT, payload);
   }
+
+  async flush(logger: Logger): Promise<void> {
+    if (!this.pubClient) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.pubClient.ping(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error("Realtime Redis publish flush timed out"));
+          }, PUBLISH_FLUSH_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (err) {
+      logger.warn({ err }, "Failed or timed out flushing Socket.IO Redis pub");
+    } finally {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+    }
+  }
 }
 
 export async function createRealtimeServer(
@@ -192,16 +216,22 @@ export async function createRealtimeServer(
 
   await Promise.all([pubClient.connect(), subClient.connect()]);
 
+  const socketPath = `${deps.config.API_BASE_PATH}/socket.io`;
   const io = new Server<
     ClientToServerEvents,
     ServerToClientEvents,
     Record<string, never>,
     SocketData
   >(httpServer, {
-    cors: {
-      origin: deps.config.WEB_ORIGIN,
-      credentials: true,
-    },
+    path: socketPath,
+    ...(deps.config.WEB_ORIGIN
+      ? {
+          cors: {
+            origin: deps.config.WEB_ORIGIN,
+            credentials: true,
+          },
+        }
+      : {}),
   });
 
   io.adapter(createAdapter(pubClient, subClient));
@@ -270,7 +300,7 @@ export async function createRealtimeServer(
     );
   });
 
-  const eventBus = new SocketEventBus(io);
+  const eventBus = new SocketEventBus(io, pubClient);
 
   return {
     io,

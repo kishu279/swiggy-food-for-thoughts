@@ -1,0 +1,156 @@
+=== GATE 7: process.env references (allowlist audit) ===
+Allowed: apps/api/src/config.ts, apps/api/prisma.config.ts, apps/api/test/**, scripts/sim-env.ts, scripts/e2e-harness.ts, scripts/ui-*.ts, scripts/vercel-local*.{ts,mjs}, scripts/deploy-migrate.ts, scripts/smoke-remote.ts, playwright.config.ts
+playwright.config.ts:9:    baseURL: process.env.E2E_WEB_URL || "http://localhost:4173",
+scripts/ui-test.ts:24:        ...process.env,
+scripts/ui-test.ts:38:        ...process.env,
+scripts/vercel-local.ts:21:  let port = Number(process.env.VERCEL_LOCAL_PORT || "3080");
+scripts/vercel-local.ts:61:  const nodeEnv = process.env.NODE_ENV || "development";
+scripts/vercel-local.ts:63:    process.env.COOKIE_SECRET && process.env.COOKIE_SECRET.length >= 32
+scripts/vercel-local.ts:64:      ? process.env.COOKIE_SECRET
+scripts/vercel-local.ts:67:    process.env.QR_SECRET && process.env.QR_SECRET.length >= 32
+scripts/vercel-local.ts:68:      ? process.env.QR_SECRET
+scripts/vercel-local.ts:71:    process.env.INTERNAL_TOKEN && process.env.INTERNAL_TOKEN.length >= 32
+scripts/vercel-local.ts:72:      ? process.env.INTERNAL_TOKEN
+scripts/vercel-local.ts:75:    process.env.DEMO_STAFF_CODE && process.env.DEMO_STAFF_CODE.length >= 8
+scripts/vercel-local.ts:76:      ? process.env.DEMO_STAFF_CODE
+scripts/vercel-local.ts:80:    ...process.env,
+scripts/vercel-local.ts:86:    RISK_TICK_MODE: process.env.RISK_TICK_MODE || "lazy",
+scripts/vercel-local.ts:87:    DEMO_CONTROLS: process.env.DEMO_CONTROLS || "true",
+scripts/vercel-local.ts:88:    DEMO_RESET_ENABLED: process.env.DEMO_RESET_ENABLED || "false",
+scripts/vercel-local.ts:93:    LOG_LEVEL: process.env.LOG_LEVEL || "warn",
+scripts/vercel-local.ts:113:        ...process.env,
+scripts/vercel-local.ts:116:        VITE_REALTIME: process.env.VITE_REALTIME || "auto",
+scripts/vercel-local.ts:117:        VITE_DEMO_BANNER: process.env.VITE_DEMO_BANNER || "true",
+scripts/vercel-local.ts:173:          ...process.env,
+apps/api/test/rider.test.ts:19:  process.env.TEST_DATABASE_URL ||
+apps/api/test/rider.test.ts:21:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+scripts/smoke-remote.ts:527:    baseUrl: process.env.SMOKE_BASE_URL ?? "",
+scripts/smoke-remote.ts:528:    staffCode: process.env.SMOKE_STAFF_CODE ?? "",
+scripts/smoke-remote.ts:529:    confirm: process.env.SMOKE_CONFIRM,
+apps/api/test/groups.test.ts:14:  process.env.TEST_DATABASE_URL ||
+apps/api/test/groups.test.ts:16:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+scripts/sim-env.ts:64:  const rawSimDb = process.env.SIM_DATABASE_URL?.trim() || DEFAULT_SIM_DB_URL;
+scripts/sim-env.ts:66:    process.env.SIM_REDIS_URL?.trim() || DEFAULT_SIM_REDIS_URL;
+scripts/sim-env.ts:71:  const devRedisUrl = process.env.REDIS_URL?.trim() || "redis://localhost:6379";
+scripts/sim-env.ts:73:    process.env.TEST_REDIS_URL?.trim() || "redis://localhost:6379/1";
+scripts/sim-env.ts:87:  process.env.DATABASE_URL ||= rawSimDb;
+scripts/sim-env.ts:88:  process.env.REDIS_URL ||= devRedisUrl;
+scripts/sim-env.ts:89:  process.env.WEB_ORIGIN ||= e2eEnv.webOrigin;
+scripts/sim-env.ts:90:  process.env.COOKIE_SECRET ||= e2eEnv.cookieSecret;
+scripts/sim-env.ts:91:  process.env.QR_SECRET ||= e2eEnv.qrSecret;
+scripts/sim-env.ts:93:  const rawEvidenceOut = process.env.EVIDENCE_OUT?.trim();
+scripts/sim-env.ts:157:      env: { ...process.env, DATABASE_URL: simEnv.simDbUrl },
+apps/api/test/orders-content.test.ts:15:  process.env.TEST_DATABASE_URL ||
+apps/api/test/orders-content.test.ts:17:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+scripts/vercel-local-host.mjs:52:  const port = Number(process.env.PORT || "3080");
+scripts/vercel-local-host.mjs:53:  const host = process.env.HOST || "127.0.0.1";
+scripts/vercel-local-host.mjs:56:    process.env.WEB_DIST_DIR || "apps/web/dist",
+apps/api/test/feedback.test.ts:15:  process.env.TEST_DATABASE_URL ||
+apps/api/test/feedback.test.ts:17:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/pickup.test.ts:19:  process.env.TEST_DATABASE_URL ||
+apps/api/test/pickup.test.ts:21:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+scripts/e2e-harness.ts:35:    process.env.E2E_DATABASE_URL ||
+scripts/e2e-harness.ts:44:  const devRedisUrl = process.env.REDIS_URL || "redis://localhost:6379";
+scripts/e2e-harness.ts:45:  const testRedisUrl = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+scripts/e2e-harness.ts:46:  const e2eRedisUrl = process.env.E2E_REDIS_URL || "redis://localhost:6379/2";
+scripts/e2e-harness.ts:68:      process.env.COOKIE_SECRET && process.env.COOKIE_SECRET.length >= 32
+scripts/e2e-harness.ts:69:        ? process.env.COOKIE_SECRET
+scripts/e2e-harness.ts:72:      process.env.QR_SECRET && process.env.QR_SECRET.length >= 32
+scripts/e2e-harness.ts:73:        ? process.env.QR_SECRET
+scripts/e2e-harness.ts:126:      env: { ...process.env, DATABASE_URL: envCfg.e2eDbUrl },
+scripts/e2e-harness.ts:159:      ...process.env,
+scripts/e2e-harness.ts:204:        ...process.env,
+scripts/e2e-harness.ts:250:      env: process.env,
+apps/api/test/slots.test.ts:15:  process.env.TEST_DATABASE_URL ||
+apps/api/test/slots.test.ts:17:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/global-setup.ts:16:  const testDbUrl = process.env.TEST_DATABASE_URL || DEFAULT_TEST_DB_URL;
+apps/api/test/global-setup.ts:17:  process.env.TEST_DATABASE_URL = testDbUrl;
+apps/api/test/global-setup.ts:27:  const devRedisUrl = process.env.REDIS_URL || "redis://localhost:6379";
+apps/api/test/global-setup.ts:28:  const testRedisUrl = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/global-setup.ts:40:  process.env.TEST_REDIS_URL = testRedisUrl;
+apps/api/test/global-setup.ts:41:  process.env.DATABASE_URL ||= testDbUrl;
+apps/api/test/global-setup.ts:42:  process.env.REDIS_URL ||= testRedisUrl;
+apps/api/test/global-setup.ts:43:  process.env.WEB_ORIGIN ||= "http://localhost:5173";
+apps/api/test/global-setup.ts:44:  process.env.COOKIE_SECRET ||=
+apps/api/test/global-setup.ts:46:  process.env.QR_SECRET ||= "test-qr-secret-at-least-32-characters-long";
+apps/api/test/global-setup.ts:91:    env: { ...process.env, DATABASE_URL: testDbUrl },
+apps/api/test/global-setup.ts:97:    process.env.SIM_DATABASE_URL ||
+apps/api/test/global-setup.ts:106:  const e2eRedisUrl = process.env.E2E_REDIS_URL || "redis://localhost:6379/2";
+apps/api/test/global-setup.ts:107:  const simRedisUrl = process.env.SIM_REDIS_URL || "redis://localhost:6379/3";
+apps/api/test/global-setup.ts:123:  process.env.SIM_DATABASE_URL = simDbUrl;
+apps/api/test/global-setup.ts:124:  process.env.SIM_REDIS_URL = simRedisUrl;
+apps/api/test/global-setup.ts:144:    env: { ...process.env, DATABASE_URL: simDbUrl },
+scripts/deploy-migrate.ts:7:  const confirm = process.env.DEPLOY_CONFIRM;
+scripts/deploy-migrate.ts:14:  const rawUrl = process.env.DATABASE_URL?.trim();
+scripts/deploy-migrate.ts:49:      env: process.env,
+apps/api/test/metrics.test.ts:23:  process.env.TEST_DATABASE_URL ||
+apps/api/test/metrics.test.ts:25:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/redirect.test.ts:26:  process.env.TEST_DATABASE_URL ||
+apps/api/test/redirect.test.ts:28:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/risk.test.ts:22:  process.env.TEST_DATABASE_URL ||
+apps/api/test/risk.test.ts:24:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/realtime.test.ts:24:  process.env.TEST_DATABASE_URL ||
+apps/api/test/realtime.test.ts:26:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/realtime.test.ts:341:      const evidenceOut = process.env.EVIDENCE_OUT?.trim();
+apps/api/test/qr.test.ts:22:  process.env.TEST_DATABASE_URL ||
+apps/api/test/qr.test.ts:24:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/qr.test.ts:293:    const evidenceOut = process.env.EVIDENCE_OUT?.trim();
+apps/api/test/qr.test.ts:385:    const evidenceOut = process.env.EVIDENCE_OUT?.trim();
+apps/api/test/demo.test.ts:13:  process.env.TEST_DATABASE_URL ||
+apps/api/test/demo.test.ts:15:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/deploy.test.ts:40:  process.env.TEST_DATABASE_URL ||
+apps/api/test/deploy.test.ts:42:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/test/deploy.test.ts:839:          ...process.env,
+apps/api/test/deploy.test.ts:857:          ...process.env,
+apps/api/test/deploy.test.ts:912:            ...process.env,
+apps/api/test/sim.test.ts:25:  process.env.SIM_DATABASE_URL ||
+apps/api/test/sim.test.ts:27:const SIM_REDIS_URL = process.env.SIM_REDIS_URL || "redis://localhost:6379/3";
+apps/api/test/orders.test.ts:14:  process.env.TEST_DATABASE_URL ||
+apps/api/test/orders.test.ts:16:const TEST_REDIS_URL = process.env.TEST_REDIS_URL || "redis://localhost:6379/1";
+apps/api/src/config.ts:262:export const config: AppConfig = parseConfig(process.env);
+
+=== console.log outside scripts/ ===
+(none)
+
+=== Direct status writes outside domain/transitions.ts ===
+apps/api/src/risk/tick.ts:288:        if (row.status === "FAILED_PICKUP") {
+apps/api/src/domain/rider.ts:94:      (o) => o.status === "ASSIGNED" || o.status === "REDIRECTED",
+apps/api/src/domain/orders.ts:458:          group.status === "FORMING"
+apps/api/src/sim/invariants.ts:46:  const dbPickedUp = orders.filter((o) => o.status === "PICKED_UP").length;
+apps/api/src/sim/invariants.ts:47:  const dbFailed = orders.filter((o) => o.status === "FAILED_PICKUP").length;
+apps/api/src/sim/invariants.ts:48:  const dbCancelled = orders.filter((o) => o.status === "CANCELLED").length;
+apps/api/src/sim/invariants.ts:103:    (o) => o.status === "PICKED_UP" && redirectedOrderIds.has(o.id),
+apps/api/src/sim/invariants.ts:138:    if (grp.status === "CLOSED" && !allTerminal) {
+apps/api/src/sim/engine.ts:405:        if (ord?.status === "AT_HUB") {
+apps/api/src/sim/engine.ts:623:  const pickedUp = finalOrders.filter((o) => o.status === "PICKED_UP").length;
+apps/api/src/sim/engine.ts:625:    (o) => o.status === "FAILED_PICKUP",
+apps/api/src/sim/engine.ts:627:  const cancelled = finalOrders.filter((o) => o.status === "CANCELLED").length;
+apps/api/src/sim/engine.ts:631:    (o) => o.status === "PICKED_UP" && redirectedIds.has(o.id),
+apps/api/src/sim/engine.ts:670:      if (ord.status === "PICKED_UP") dayPicked += 1;
+apps/api/src/sim/engine.ts:671:      else if (ord.status === "FAILED_PICKUP") dayFailed += 1;
+apps/api/src/http/error-mapper.ts:53:      (err as { status?: unknown }).status === 413)
+
+=== package.json diff since develop branch cut (8e2caea) ===
+diff --git a/package.json b/package.json
+index ef25725..4ec0750 100644
+--- a/package.json
++++ b/package.json
+@@ -23,11 +23,17 @@
+     "sim:calibrate": "tsx scripts/calibrate.ts",
+     "impact": "tsx scripts/impact.ts",
+     "impact:check": "tsx scripts/impact.ts --check",
+-    "impact:test": "tsx --test scripts/impact-core.test.ts"
++    "impact:test": "tsx --test scripts/impact-core.test.ts",
++    "seed:demo": "node --env-file-if-exists=.env --import tsx scripts/seed-demo.ts",
++    "build:api": "node scripts/build-vercel-api.mjs",
++    "vercel:local": "tsx scripts/vercel-local.ts",
++    "deploy:migrate": "tsx scripts/deploy-migrate.ts",
++    "smoke:remote": "tsx scripts/smoke-remote.ts"
+   },
+   "devDependencies": {
+     "@playwright/test": "1.65.1",
+     "@types/node": "22.20.5",
++    "esbuild": "0.28.2",
+     "eslint": "10.15.0",
+     "prettier": "3.10.1",
+     "tsx": "4.23.15",

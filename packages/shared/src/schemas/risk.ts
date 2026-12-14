@@ -46,6 +46,9 @@ export const DemoClockAdvanceInputSchema = z.object({
 export const HealthDtoSchema = z.object({
   ok: z.literal(true),
   demoControls: z.boolean(),
+  deployTarget: z.enum(["local", "vercel"]),
+  riskTickMode: z.enum(["interval", "lazy", "off"]),
+  staffCodeRequired: z.boolean(),
 });
 
 export type RedirectSuggestion = z.infer<typeof RedirectSuggestionSchema>;

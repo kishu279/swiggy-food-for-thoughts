@@ -4,17 +4,24 @@ import {
   fetchRiderGroups,
   type RiderGroupSummaryDto,
 } from "../../lib/api.js";
+import {
+  usePollingRefetch,
+  useRealtimeConnectionState,
+} from "../../lib/hooks.js";
 
 export function RiderPage() {
   const [groups, setGroups] = useState<RiderGroupSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const connectionState = useRealtimeConnectionState();
 
   async function reload() {
     const loaded = await fetchRiderGroups();
     setGroups(loaded);
   }
+
+  usePollingRefetch(connectionState === "polling", reload);
 
   useEffect(() => {
     let active = true;

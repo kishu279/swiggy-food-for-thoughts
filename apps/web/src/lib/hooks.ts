@@ -1,11 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type {
   GroupUpdatedPayload,
   OrderStatusPayload,
   RiskRedirectPayload,
 } from "@campus-drop/shared";
-import type { SocketConnectionState } from "../components/ConnectionDot.js";
+import { REALTIME_MODE } from "./api.js";
 import { toFriendlyError } from "./errors.js";
+import {
+  WS_FALLBACK_TIMEOUT_MS,
+  computePollIntervalMs,
+  createInitialRealtimeState,
+  reduceRealtimeState,
+  shouldOpenSocket,
+  type SocketConnectionState,
+} from "./realtime-mode.js";
 import {
   createCampusSocket,
   joinRoom,
@@ -13,6 +28,46 @@ import {
   subscribeOrderStatus,
   subscribeRiskRedirect,
 } from "./socket.js";
+
+export const RealtimeStatusContext =
+  createContext<SocketConnectionState>("offline");
+
+export function useRealtimeConnectionState(): SocketConnectionState {
+  return useContext(RealtimeStatusContext);
+}
+
+export function usePollingRefetch(
+  active: boolean,
+  onPoll: () => void | Promise<void>,
+): void {
+  const pollRef = useRef(onPoll);
+  pollRef.current = onPoll;
+
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    let timerId: number | undefined;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const delayMs = computePollIntervalMs(Math.random());
+      timerId = window.setTimeout(() => {
+        if (cancelled) return;
+        void Promise.resolve(pollRef.current()).finally(() => {
+          scheduleNext();
+        });
+      }, delayMs);
+    };
+
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, [active]);
+}
 
 export function useAsyncResource<T>(
   loader: (signal: AbortSignal) => Promise<T>,
@@ -75,7 +130,9 @@ export function useCampusSocket(
   },
   enabled = true,
 ): SocketConnectionState {
-  const [state, setState] = useState<SocketConnectionState>("offline");
+  const [modeState, setModeState] = useState(() =>
+    createInitialRealtimeState(REALTIME_MODE),
+  );
   const hasConnectedOnceRef = useRef(false);
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
@@ -83,8 +140,28 @@ export function useCampusSocket(
 
   useEffect(() => {
     if (!enabled) {
-      setState("offline");
+      setModeState(createInitialRealtimeState(REALTIME_MODE));
       return;
+    }
+
+    setModeState(createInitialRealtimeState(REALTIME_MODE));
+
+    const handleOffline = () =>
+      setModeState((prev) =>
+        reduceRealtimeState(prev, { type: "BROWSER_OFFLINE" }),
+      );
+    const handleOnline = () =>
+      setModeState((prev) =>
+        reduceRealtimeState(prev, { type: "BROWSER_ONLINE" }),
+      );
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+
+    if (!shouldOpenSocket(REALTIME_MODE)) {
+      return () => {
+        window.removeEventListener("offline", handleOffline);
+        window.removeEventListener("online", handleOnline);
+      };
     }
 
     const socket = createCampusSocket();
@@ -96,8 +173,22 @@ export function useCampusSocket(
       }
     };
 
+    const fallbackTimer =
+      REALTIME_MODE === "auto"
+        ? window.setTimeout(() => {
+            setModeState((prev) =>
+              reduceRealtimeState(prev, { type: "WS_TIMEOUT_5S" }),
+            );
+          }, WS_FALLBACK_TIMEOUT_MS)
+        : undefined;
+
     socket.on("connect", () => {
-      setState("connected");
+      if (fallbackTimer !== undefined) {
+        window.clearTimeout(fallbackTimer);
+      }
+      setModeState((prev) =>
+        reduceRealtimeState(prev, { type: "WS_CONNECTED" }),
+      );
       joinAll();
       if (hasConnectedOnceRef.current) {
         handlersRef.current.onReconnect?.();
@@ -106,23 +197,22 @@ export function useCampusSocket(
     });
 
     socket.io.on("reconnect_attempt", () => {
-      setState("reconnecting");
+      setModeState((prev) =>
+        reduceRealtimeState(prev, { type: "WS_RECONNECT_ATTEMPT" }),
+      );
     });
 
     socket.on("disconnect", () => {
-      setState("offline");
+      setModeState((prev) =>
+        reduceRealtimeState(prev, { type: "WS_DISCONNECTED" }),
+      );
     });
 
     socket.on("connect_error", () => {
-      setState("offline");
+      setModeState((prev) =>
+        reduceRealtimeState(prev, { type: "WS_CONNECT_ERROR" }),
+      );
     });
-
-    const handleOffline = () => setState("offline");
-    const handleOnline = () => {
-      if (!socket.connected) setState("reconnecting");
-    };
-    window.addEventListener("offline", handleOffline);
-    window.addEventListener("online", handleOnline);
 
     const unsubOrder = subscribeOrderStatus(socket, (payload) => {
       handlersRef.current.onOrderStatus?.(payload);
@@ -135,6 +225,9 @@ export function useCampusSocket(
     });
 
     return () => {
+      if (fallbackTimer !== undefined) {
+        window.clearTimeout(fallbackTimer);
+      }
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
       unsubOrder();
@@ -144,5 +237,30 @@ export function useCampusSocket(
     };
   }, [enabled, roomsKey]);
 
-  return state;
+  if (!enabled) {
+    return "offline";
+  }
+  return modeState.connectionState;
+}
+
+export function useTrackingRealtime(
+  rooms: readonly string[],
+  handlers: {
+    onOrderStatus?: (payload: OrderStatusPayload) => void;
+    onGroupUpdated?: (payload: GroupUpdatedPayload) => void;
+    onRiskRedirect?: (payload: RiskRedirectPayload) => void;
+  },
+  reload: () => void | Promise<void>,
+  enabled: boolean,
+): void {
+  const shellState = useRealtimeConnectionState();
+  const trackState = useCampusSocket(
+    rooms,
+    { ...handlers, onReconnect: () => void reload() },
+    enabled,
+  );
+  usePollingRefetch(
+    enabled && (shellState === "polling" || trackState === "polling"),
+    reload,
+  );
 }
