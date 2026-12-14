@@ -33,27 +33,34 @@ export function createApp(deps: AppDeps): Express {
   }
 
   const app = express();
+  app.set("trust proxy", 1);
   app.use(helmet());
-  app.use(
-    cors({
-      origin: deps.config.WEB_ORIGIN,
-      credentials: true,
-    }),
-  );
+  if (deps.config.WEB_ORIGIN) {
+    app.use(
+      cors({
+        origin: deps.config.WEB_ORIGIN,
+        credentials: true,
+      }),
+    );
+  }
   app.use(express.json());
 
-  app.use(
-    createApiRouter({
-      config: deps.config,
-      prisma: deps.prisma,
-      redis: deps.redis,
-      swiggy: deps.swiggy,
-      clock: deps.clock,
-      logger: deps.logger,
-      ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
-      ...(deps.drafter ? { drafter: deps.drafter } : {}),
-    }),
-  );
+  const router = createApiRouter({
+    config: deps.config,
+    prisma: deps.prisma,
+    redis: deps.redis,
+    swiggy: deps.swiggy,
+    clock: deps.clock,
+    logger: deps.logger,
+    ...(deps.eventBus ? { eventBus: deps.eventBus } : {}),
+    ...(deps.drafter ? { drafter: deps.drafter } : {}),
+  });
+
+  if (deps.config.API_BASE_PATH) {
+    app.use(deps.config.API_BASE_PATH, router);
+  } else {
+    app.use(router);
+  }
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(deps.logger));

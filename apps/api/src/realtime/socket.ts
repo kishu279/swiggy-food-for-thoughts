@@ -192,16 +192,22 @@ export async function createRealtimeServer(
 
   await Promise.all([pubClient.connect(), subClient.connect()]);
 
+  const socketPath = `${deps.config.API_BASE_PATH}/socket.io`;
   const io = new Server<
     ClientToServerEvents,
     ServerToClientEvents,
     Record<string, never>,
     SocketData
   >(httpServer, {
-    cors: {
-      origin: deps.config.WEB_ORIGIN,
-      credentials: true,
-    },
+    path: socketPath,
+    ...(deps.config.WEB_ORIGIN
+      ? {
+          cors: {
+            origin: deps.config.WEB_ORIGIN,
+            credentials: true,
+          },
+        }
+      : {}),
   });
 
   io.adapter(createAdapter(pubClient, subClient));

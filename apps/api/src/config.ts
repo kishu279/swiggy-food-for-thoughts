@@ -15,6 +15,19 @@ const AiBaseUrlSchema = z
     return false;
   }, "AI_BASE_URL must use https (or http only for localhost)");
 
+const ApiBasePathSchema = z
+  .string()
+  .default("")
+  .transform((v) => {
+    const trimmed = v.trim();
+    if (trimmed === "" || trimmed === "/") return "";
+    return trimmed.replace(/\/+$/, "");
+  })
+  .refine(
+    (v) => v === "" || (v.startsWith("/") && !/\s/.test(v)),
+    "API_BASE_PATH must be empty or start with '/' with no whitespace",
+  );
+
 const EnvSchema = z
   .object({
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -24,12 +37,17 @@ const EnvSchema = z
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
+    API_BASE_PATH: ApiBasePathSchema,
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
     REDIS_URL: z.string().min(1, "REDIS_URL is required"),
     COOKIE_SECRET: z
       .string()
       .min(32, "COOKIE_SECRET must be at least 32 characters"),
-    WEB_ORIGIN: z.string().url("WEB_ORIGIN must be a valid URL"),
+    WEB_ORIGIN: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined))
+      .pipe(z.string().url("WEB_ORIGIN must be a valid URL").optional()),
     QR_SECRET: z.string().min(32, "QR_SECRET must be at least 32 characters"),
     QR_GRACE_MINUTES: z.coerce.number().int().nonnegative().default(15),
     HOLD_MINUTES: z.coerce.number().int().positive().default(15),

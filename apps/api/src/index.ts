@@ -1,22 +1,20 @@
-import { createServer, type Server as HttpServer } from "node:http";
+import type { Server as HttpServer } from "node:http";
 import type { Express } from "express";
-import { createApp, type AppDeps } from "./app.js";
+import type { AppDeps } from "./app.js";
 import { OffsetClock, systemClock } from "./clock.js";
 import { config } from "./config.js";
 import { prisma } from "./db/client.js";
-import { type EventBus, noopEventBus } from "./domain/events.js";
 import { reconcileSlotCounters } from "./domain/slots.js";
 import { createLogger } from "./logger.js";
-import {
-  createRealtimeServer,
-  type RealtimeHandle,
-} from "./realtime/socket.js";
+import type { RealtimeHandle } from "./realtime/socket.js";
 import { createRedisClient } from "./redis/client.js";
 import { createLlmDrafter } from "./risk/llm.js";
 import { startRiskInterval } from "./risk/tick.js";
+import { createServer, type ServerInstance } from "./server.js";
 import { createSwiggyAdapter } from "./swiggy/index.js";
 
 export { createApp, type AppDeps } from "./app.js";
+export { createServer, type ServerInstance } from "./server.js";
 
 export async function createAppWithRealtime(
   deps: Omit<AppDeps, "eventBus">,
@@ -25,22 +23,8 @@ export async function createAppWithRealtime(
   httpServer: HttpServer;
   realtime: RealtimeHandle;
 }> {
-  let activeBus: EventBus = noopEventBus;
-  const lazyBus: EventBus = {
-    publishOrderStatus: (event) => activeBus.publishOrderStatus(event),
-    publishGroupUpdated: (event) => activeBus.publishGroupUpdated(event),
-    publishRiskRedirect: (event) => activeBus.publishRiskRedirect(event),
-  };
-
-  const app = createApp({ ...deps, eventBus: lazyBus });
-  const httpServer = createServer(app);
-  const realtime = await createRealtimeServer(httpServer, {
-    config: deps.config,
-    prisma: deps.prisma,
-    logger: deps.logger,
-  });
-  activeBus = realtime.eventBus;
-
+  const { app, httpServer, realtime }: ServerInstance =
+    await createServer(deps);
   return { app, httpServer, realtime };
 }
 
@@ -54,7 +38,7 @@ if (config.NODE_ENV !== "test") {
   logger.info({ slots: reconciled }, "Reconciled Redis slot counters");
   const clock = new OffsetClock(systemClock);
   const drafter = createLlmDrafter({ config, logger });
-  const { httpServer, realtime } = await createAppWithRealtime({
+  const { httpServer, realtime } = await createServer({
     config,
     prisma,
     redis,
