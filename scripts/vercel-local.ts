@@ -18,9 +18,7 @@ function parseFlags(argv: string[]): {
   let smoke = false;
   let skipBuild = false;
   let seed = false;
-  let port = Number(
-    process.env.VERCEL_LOCAL_PORT || process.env.PORT || "3080",
-  );
+  let port = Number(process.env.VERCEL_LOCAL_PORT || "3080");
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -157,6 +155,17 @@ async function main(): Promise<void> {
     );
 
     if (flags.smoke) {
+      const maintRes = await fetch(`${baseUrl}/api/internal/maintenance`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${String(runtimeEnv.INTERNAL_TOKEN)}`,
+        },
+      });
+      if (!maintRes.ok) {
+        throw new Error(
+          `Pre-smoke /api/internal/maintenance returned HTTP ${maintRes.status}`,
+        );
+      }
       execFileSync("tsx", ["scripts/smoke-remote.ts"], {
         stdio: "inherit",
         cwd: root,

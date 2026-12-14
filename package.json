@@ -27,7 +27,8 @@
     "seed:demo": "node --env-file-if-exists=.env --import tsx scripts/seed-demo.ts",
     "build:api": "node scripts/build-vercel-api.mjs",
     "vercel:local": "tsx scripts/vercel-local.ts",
-    "deploy:migrate": "tsx scripts/deploy-migrate.ts"
+    "deploy:migrate": "tsx scripts/deploy-migrate.ts",
+    "smoke:remote": "tsx scripts/smoke-remote.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
