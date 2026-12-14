@@ -26,7 +26,8 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 | P7 | Feedback and metrics | ☑ | ☑ |
 | P8U1 | UI redesign part 1 (design system & student UX) | ☑ | ☑ |
 | P8 | Simulation and impact model | ☑ | ☑ |
-| P9 | Demo hardening | ☐ | ☐ |
+| P9 | Demo hardening | ☑ (in progress/deferred pre-P10 artifacts where scoped) | ☐ |
+| P10 | Vercel deployment preparation | ☑ | ☑ |
 
 ---
 
@@ -239,6 +240,23 @@ Do not touch anything outside PN scope. Pin versions via `pnpm view` first and t
 - `chore(demo): one-command reset and scenario seed`
 - `test(web): e2e happy path and redirect`
 - `docs: readme, quickstart and demo script`
+
+---
+
+## P10 — Vercel deployment preparation
+
+**Goal:** prepare and locally verify a single-project, single-origin Vercel deployment (`/` SPA + `/api/*` serverless Node function with external Postgres + Redis) without touching production credentials or breaking local dev.
+
+**Tasks**
+1. Extract `createServer` factory returning `{ app, httpServer, io }` shared by `index.ts` and `vercel.ts` without `.listen()` or background loops in serverless mode; mount HTTP and Socket.IO under `API_BASE_PATH` (`/api` on Vercel)
+2. Add production guards and deployment env config (`DEPLOY_TARGET`, `RISK_TICK_MODE`, `INTERNAL_TOKEN`, `DEMO_STAFF_CODE`, `DB_POOL_MAX`, `MAINTENANCE_SLOT_DAYS`, `DEMO_RESET_ENABLED`)
+3. Externalize demo clock to Redis (`RedisOffsetClock`), add `RISK_TICK_MODE=lazy` + `/internal/*` Bearer routes (`maintenance`, `risk-tick`, `demo-reset`), staff passcode, Redis IP rate limiter, and `100kb` JSON limit
+4. Add `VITE_REALTIME=auto|ws|poll` with WebSocket transport, adapter Redis `PING` flush, 5 s polling fallback, and `"Demo with fictional data"` banner
+5. Add `vercel.json`, `scripts/build-vercel-api.mjs` (`esbuild`), `scripts/vercel-local.ts`, `scripts/deploy-migrate.ts`, `scripts/smoke-remote.ts`, `docs/deploy/{RESEARCH,ENV,RUNBOOK}.md`, and tests `T-DP-01..12`
+
+**Deps (names):** `esbuild` (`devDependency`)
+**Gate:** `pnpm check`, `pnpm vercel:local --smoke`, `pnpm ui:seed && pnpm ui:test`, 20-run concurrency loops (`T-CC-01`, `T-GR-04`, `T-QR-06`, `T-RK-10`, `T-DP-04`), clean `pnpm install --frozen-lockfile && pnpm check`, `pnpm audit`
+**PASS:** `T-DP-01..12` pass cleanly; plain-Node bundle passes `smoke:remote`; `pnpm check` and `pnpm audit` green with zero secret leaks.
 
 ---
 

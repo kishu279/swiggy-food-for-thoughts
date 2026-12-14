@@ -1,19 +1,19 @@
 # Campus Drop — Progress State
 
-- **Current phase:** P8 complete (`phase/p8-simulation` merged into `develop`).
+- **Current phase:** P10 complete (`phase/p10-vercel` merged into `develop`).
 - **Branch:** `develop`
-- **Last commit:** P8 merge (`docs/progress/P8.md` + P8 gate evidence).
-- **Next task:** Wait for `"go P8U2"` (or next user directive).
-- **Open decisions / blockers:** None (`D-001`..`D-025` logged in `docs/decisions.md`).
+- **Last commit:** P10 merge (`docs/progress/P10.md` + Vercel deployment prep & verification).
+- **Next task:** Wait for user account-side Vercel deployment (`"deployed: <url>"`) and run `pnpm smoke:remote`, OR await next user directive (`go P8U2` / `go P9`).
+- **Open decisions / blockers:** None (`D-001`..`D-031` logged in `docs/decisions.md`).
 
 ## Release checklist carry-overs
 
-1. `pnpm-workspace.yaml` overrides for `effect` (`3.22.5`) and `ws` (`8.23.0`): re-run `pnpm audit` and test removing each override at release; remove it if the audit stays clean without it.
+1. `pnpm-workspace.yaml` overrides for `effect` (`3.22.5`) and `ws` (`8.23.0`): re-run `pnpm audit` and test removing each override at release; remove it if the audit stays clean without it (`pnpm audit` is currently clean).
 2. CI has never run on GitHub (not pushed yet).
-3. UI screens manually verified by the user: pending.
+3. Live Vercel deployment & UI screens manual verification pending user deploy (`docs/submission/LIVE.md`, `docs/progress/P10-manual-check.md`).
 4. Swiggy MCP spike (`docs/04-swiggy-integration.md`) not done.
 5. Camera QR scan not done (`D-014`).
-6. The dev database slots were seeded with UTC-relative/fixed hours (three of six per hub at night in `Asia/Kolkata`): the P9 demo seed must generate slots relative to today in campus time using real meal windows.
+6. Date-relative IST demo slots are implemented in `scripts/seed-demo.ts` and `/api/internal/maintenance`; P9 legacy demo-hardening docs/reset polish still pending if P9 runs separately.
 7. Known gaps carried over from `docs/progress/P8U1.md`:
    - `features/legacy/` (`RiderPage`, `HubPage`, `MetricsPage`) still use the pre-redesign unstyled layout inside the new `AppShell` (scoped to `P8U2`).
    - `restaurant` and `admin` roles are out of scope for `P8U1`.
