@@ -7,6 +7,7 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/coverage/**",
       "**/generated/**",
+      "api/**",
     ],
   },
   ...tseslint.configs.recommended,
