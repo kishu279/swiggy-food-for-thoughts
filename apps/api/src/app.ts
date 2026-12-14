@@ -48,7 +48,8 @@ export function createApp(deps: AppDeps): Express {
 
   const rateLimitEnabled =
     deps.rateLimit ??
-    (deps.config.NODE_ENV !== "test" || deps.config.DEPLOY_TARGET === "vercel");
+    (deps.config.DEPLOY_TARGET === "vercel" ||
+      deps.config.NODE_ENV === "production");
 
   const router = createApiRouter({
     config: deps.config,

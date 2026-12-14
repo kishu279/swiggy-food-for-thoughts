@@ -149,7 +149,10 @@ async function waitForHttp(
   );
 }
 
-export function buildWebForE2e(envCfg: E2eEnvConfig): void {
+export function buildWebForE2e(
+  envCfg: E2eEnvConfig,
+  opts: { realtime?: "auto" | "ws" | "poll"; demoBanner?: boolean } = {},
+): void {
   execFileSync("pnpm", ["--filter", "@campus-drop/web", "build"], {
     cwd: process.cwd(),
     env: {
@@ -157,6 +160,8 @@ export function buildWebForE2e(envCfg: E2eEnvConfig): void {
       NODE_ENV: "production",
       VITE_API_URL: envCfg.apiUrl,
       VITE_CAMPUS_TZ: "Asia/Kolkata",
+      VITE_REALTIME: opts.realtime ?? "auto",
+      VITE_DEMO_BANNER: opts.demoBanner ? "true" : "false",
     },
     stdio: "inherit",
   });

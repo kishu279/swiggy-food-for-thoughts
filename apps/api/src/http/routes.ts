@@ -69,7 +69,8 @@ export function createApiRouter(deps: RouterDeps): Router {
   const router = Router();
   const rateLimitEnabled =
     deps.rateLimitEnabled ??
-    (deps.config.NODE_ENV !== "test" || deps.config.DEPLOY_TARGET === "vercel");
+    (deps.config.DEPLOY_TARGET === "vercel" ||
+      deps.config.NODE_ENV === "production");
 
   const authRateLimiter = createIpRateLimiter({
     redis: deps.redis,

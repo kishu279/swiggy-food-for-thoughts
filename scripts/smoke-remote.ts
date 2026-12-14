@@ -2,11 +2,25 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+interface SmokeSocket {
+  once(event: string, fn: (...args: unknown[]) => void): void;
+  on(
+    event: string,
+    fn: (payload: { orderId?: string; status?: string }) => void,
+  ): void;
+  off(
+    event: string,
+    fn: (payload: { orderId?: string; status?: string }) => void,
+  ): void;
+  emit(event: string, payload: unknown, ack?: () => void): void;
+  disconnect(): void;
+}
+
 const requireFromApi = createRequire(
   resolve(process.cwd(), "apps/api/package.json"),
 );
 const { io: socketIoClient } = requireFromApi("socket.io-client") as {
-  io: typeof import("socket.io-client").io;
+  io: (url: string, opts: Record<string, unknown>) => SmokeSocket;
 };
 
 export interface SmokeStepResult {
