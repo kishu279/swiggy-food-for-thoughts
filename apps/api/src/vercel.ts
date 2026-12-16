@@ -6,6 +6,7 @@ import { createRedisClient } from "./redis/client.js";
 import { createLlmDrafter } from "./risk/llm.js";
 import { createServer } from "./server.js";
 import { createSwiggyAdapter } from "./swiggy/index.js";
+import { attachVercelUrlRewriter } from "./vercel-url.js";
 
 const logger = createLogger(config.LOG_LEVEL);
 const swiggy = createSwiggyAdapter(config.SWIGGY_ADAPTER);
@@ -26,5 +27,7 @@ const { httpServer } = await createServer({
   logger,
   drafter,
 });
+
+attachVercelUrlRewriter(httpServer, config.API_BASE_PATH);
 
 export default httpServer;

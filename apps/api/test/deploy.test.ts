@@ -33,6 +33,7 @@ import {
 import { createServer } from "../src/server.js";
 import { createLogger } from "../src/logger.js";
 import { createRedisClient } from "../src/redis/client.js";
+import { normalizeVercelRequestUrl } from "../src/vercel-url.js";
 import { MockSwiggyAdapter } from "../src/swiggy/mock.js";
 import { validateSmokeOptions } from "../../../scripts/smoke-remote.js";
 
@@ -903,6 +904,18 @@ describe("Deployment Architecture, Guards & Operational Controls (T-DP-*)", () =
       });
       expect(maintRes.status).toBe(200);
 
+      // Verify Vercel rewrite (?__path=$1) path restoration inside api/index.mjs
+      const rewrittenHealth = await fetch(
+        `${hostBaseUrl}/api/index.mjs?__path=health`,
+      );
+      expect(rewrittenHealth.status).toBe(200);
+      const rewrittenBody = (await rewrittenHealth.json()) as {
+        ok: boolean;
+        deployTarget: string;
+      };
+      expect(rewrittenBody.ok).toBe(true);
+      expect(rewrittenBody.deployTarget).toBe("vercel");
+
       const smokeStdout = execFileSync(
         process.execPath,
         ["--import", "tsx", "scripts/smoke-remote.ts"],
@@ -934,5 +947,40 @@ describe("Deployment Architecture, Guards & Operational Controls (T-DP-*)", () =
         else child.once("exit", () => r());
       });
     }
+  });
+
+  it("T-DP-13 normalizes Vercel rewritten URLs across __path, query params, headers, and direct paths", () => {
+    const req1 = { url: "/api/index.mjs?__path=auth/demo", headers: {} };
+    normalizeVercelRequestUrl(req1, "/api");
+    expect(req1.url).toBe("/api/auth/demo");
+
+    const req2 = {
+      url: "/api/index.mjs?__path=slots&hubId=hub-gate",
+      headers: {},
+    };
+    normalizeVercelRequestUrl(req2, "/api");
+    expect(req2.url).toBe("/api/slots?hubId=hub-gate");
+
+    const req3 = {
+      url: "/api/index.mjs?__path=socket.io/&EIO=4&transport=websocket",
+      headers: {},
+    };
+    normalizeVercelRequestUrl(req3, "/api");
+    expect(req3.url).toBe("/api/socket.io/?EIO=4&transport=websocket");
+
+    const req4 = { url: "/api/index.mjs?__path=", headers: {} };
+    normalizeVercelRequestUrl(req4, "/api");
+    expect(req4.url).toBe("/api");
+
+    const req5 = {
+      url: "/api/index.mjs",
+      headers: { "x-vercel-original-url": "/api/hub/orders" },
+    };
+    normalizeVercelRequestUrl(req5, "/api");
+    expect(req5.url).toBe("/api/hub/orders");
+
+    const req6 = { url: "/api/health", headers: {} };
+    normalizeVercelRequestUrl(req6, "/api");
+    expect(req6.url).toBe("/api/health");
   });
 });

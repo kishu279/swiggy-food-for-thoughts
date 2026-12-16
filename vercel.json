@@ -12,11 +12,11 @@
   "rewrites": [
     {
       "source": "/api",
-      "destination": "/api/index.mjs"
+      "destination": "/api/index.mjs?__path="
     },
     {
       "source": "/api/(.*)",
-      "destination": "/api/index.mjs"
+      "destination": "/api/index.mjs?__path=$1"
     },
     {
       "source": "/((?!api(?:/|$)).*)",

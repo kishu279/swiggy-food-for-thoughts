@@ -143,6 +143,7 @@ Rules:
 - `T-DP-10` web realtime state machine downgrades `auto` after 5 s timeout / 3 failures to `polling`, caps reconnect backoff at 30 s, keeps `ws` out of polling, and keeps `poll` from opening sockets
 - `T-DP-11` Playwright E2E with `VITE_REALTIME=poll` and `VITE_DEMO_BANNER=true` opens zero WebSockets, shows `"Demo with fictional data"` and `"Live (updates every 5 s)"`, and reflects status changes live within 8 s
 - `T-DP-12` `scripts/smoke-remote.ts` refuses non-HTTPS non-localhost URLs and missing `SMOKE_CONFIRM=yes`, runs end-to-end against `pnpm vercel:local`, and leaks zero secrets/cookies/tokens in output
+- `T-DP-13` `apps/api/src/vercel-url.ts` restores original `/api/...` route paths and query strings from Vercel `?__path=$1` rewrites and forwarded headers before Socket.IO and Express inspect `req.url`
 
 ## 3. Gates are commands, not opinions
 
