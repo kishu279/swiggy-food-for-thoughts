@@ -27,42 +27,52 @@ For the full functional specification and detailed step-by-step operational flow
 
 ---
 
-## 3. Local Quickstart (Setup, Seed & Run)
+## 3. Build & Run Commands
 
-1. **Install dependencies:**
-   ```bash
-   pnpm install --frozen-lockfile
-   ```
+**Install, configure and initialize the database:**
 
-2. **Configure local `.env`:**
-   ```bash
-   cp .env.example .env
-   ```
-   Keep the local `localhost:5432` and `localhost:6379` database/Redis URLs in `.env`, and fill `COOKIE_SECRET`, `QR_SECRET`, `INTERNAL_TOKEN` (32+ chars each via `openssl rand -hex 32`) plus `DEMO_STAFF_CODE` (8+ chars).
+```bash
+pnpm install --frozen-lockfile
+cp .env.example .env
+# Fill COOKIE_SECRET, QR_SECRET, INTERNAL_TOKEN (32+ chars) and DEMO_STAFF_CODE (8+ chars)
+docker compose up -d --wait
+pnpm --filter @campus-drop/api exec prisma migrate deploy
+pnpm db:generate
+# Keep local localhost:5432 and localhost:6379 URLs in .env
+pnpm seed:demo
+```
 
-3. **Start Postgres and Redis:**
-   ```bash
-   docker compose up -d --wait
-   ```
+- `pnpm seed:demo` runs maintenance to upsert the campus, 3 hubs, date-relative IST meal windows, and Redis slot counters.
+- `pnpm --filter @campus-drop/api db:seed` runs the legacy static fixture seed instead.
 
-4. **Apply database migrations and generate Prisma Client:**
-   ```bash
-   pnpm --filter @campus-drop/api exec prisma migrate deploy
-   pnpm db:generate
-   ```
+**Build the app:**
 
-5. **Seed campus, hubs, and today's IST time slots:**
-   ```bash
-   pnpm seed:demo
-   ```
-   - `pnpm seed:demo` ([seed-demo.ts](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/scripts/seed-demo.ts)) runs `runMaintenance()` to upsert the campus, 3 hubs, date-relative IST meal windows (`today .. today + MAINTENANCE_SLOT_DAYS`), and Redis slot counters.
-   - `pnpm --filter @campus-drop/api db:seed` runs the legacy static fixture seed ([seed.ts](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/apps/api/prisma/seed.ts)).
+```bash
+pnpm --filter @campus-drop/web build   # Web bundle -> apps/web/dist
+pnpm build:api                         # API bundle -> api/index.mjs
+# Or run all checks and the web build together:
+pnpm check
+```
 
-6. **Start API and Web dev servers (in two terminals):**
-   ```bash
-   pnpm --filter @campus-drop/api dev   # API + Socket.IO on http://localhost:3000
-   pnpm --filter @campus-drop/web dev   # Vite dev server on http://localhost:5173
-   ```
+**Run in development (two terminals):**
+
+```bash
+# Terminal 1: API + Socket.IO -> http://localhost:3000
+pnpm --filter @campus-drop/api dev
+
+# Terminal 2: Web UI -> http://localhost:5173
+pnpm --filter @campus-drop/web dev
+```
+
+Open `http://localhost:5173`.
+
+**Run the production-style local build (single origin, plain Node):**
+
+```bash
+pnpm vercel:local --seed
+```
+
+Open `http://127.0.0.1:3080` (or run `pnpm vercel:local --smoke` to also run the end-to-end smoke check).
 
 ---
 
