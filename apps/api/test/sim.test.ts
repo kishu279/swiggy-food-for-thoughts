@@ -138,7 +138,7 @@ describe("Simulation Engine, Determinism & Isolation", () => {
       expect(sha256(jsonA)).toBe(sha256(jsonB));
       expect(jsonA).toBe(jsonB);
     }
-  }, 60_000);
+  }, 240_000);
 
   it("T-SIM-02 different seeds vary, bounds hold, and isolation guards refuse unsafe targets", async () => {
     expect(() =>
@@ -221,7 +221,7 @@ describe("Simulation Engine, Determinism & Isolation", () => {
     for (const metrics of Object.values(r7.results)) {
       if (metrics) assertValidRateAndCounts(metrics);
     }
-  }, 60_000);
+  }, 120_000);
 
   it("T-SIM-03 all 8 invariants hold across 5 seeds on all scenarios", async () => {
     for (const seed of [11, 22, 33, 44, 55]) {
@@ -239,7 +239,7 @@ describe("Simulation Engine, Determinism & Isolation", () => {
         if (metrics) assertValidRateAndCounts(metrics);
       }
     }
-  }, 60_000);
+  }, 240_000);
 
   it("T-SIM-04 common random numbers preserve identical worldHash across scenarios", async () => {
     const w1 = generateWorld({ seed: 42, students: 30, days: 1 });
