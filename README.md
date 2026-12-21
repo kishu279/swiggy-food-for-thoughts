@@ -2,7 +2,7 @@
 
 Students order via Swiggy and pick up at a campus hub inside a chosen time window, with shared group live tracking, single-use QR pickup verification, and deterministic failure-prevention holds and redirects.
 
-For the full functional specification and detailed step-by-step operational flows ("what" and "when" for every role and background routine), see [SPEC.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/SPEC.md).
+For the full functional specification and detailed step-by-step operational flows ("what" and "when" for every role and background routine), see [SPEC.md](SPEC.md).
 
 ---
 
@@ -15,33 +15,41 @@ For the full functional specification and detailed step-by-step operational flow
 | `apps/web` | Vite + React 19 UI (student portal, live group tracking, QR pass, rider/hub desks, metrics summary) with WebSocket + 5 s polling fallback |
 | `scripts` | Build, pin-check, local Vercel host emulator, remote smoke check, E2E harness, simulation/calibration, and impact model CLIs |
 | `e2e` | Playwright end-to-end UI and polling fallback specs |
-| `docs` | Architecture ([01-architecture.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/01-architecture.md)), phase runbook ([02-phases.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/02-phases.md)), testing ([03-testing-and-validation.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/03-testing-and-validation.md)), deploy docs ([ENV.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/deploy/ENV.md), [RUNBOOK.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/deploy/RUNBOOK.md)) |
+| `docs` | Architecture ([01-architecture.md](docs/01-architecture.md)), phase runbook ([02-phases.md](docs/02-phases.md)), testing ([03-testing-and-validation.md](docs/03-testing-and-validation.md)), deploy docs ([ENV.md](docs/deploy/ENV.md), [RUNBOOK.md](docs/deploy/RUNBOOK.md)) |
 
 ---
 
 ## 2. Prerequisites
 
-- **Node.js:** `22.23.2` (pinned in [.nvmrc](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/.nvmrc))
+- **Node.js:** `22.23.2` (pinned in [.nvmrc](.nvmrc))
 - **Package manager:** `pnpm@12.3.4` (`engine-strict=true` and `save-exact=true` in `.npmrc`; do not use `npm` or `yarn`)
-- **Docker + Docker Compose:** required for local Postgres (`postgres:17.12-alpine`) and Redis (`redis:7.4.12-alpine`)
+- **PostgreSQL 17 & Redis 7.4+:** remote managed databases configured via `.env` (for example, Neon/Supabase + Upstash). Docker is **not** required unless you want to run local containers for manual development (see [Section 6](#6-optional-local-database-setup-with-docker-manual-development)).
 
 ---
 
 ## 3. Build & Run Commands
 
-**Install, configure and initialize the database:**
+**Install dependencies and configure `.env` for your remote databases:**
 
 ```bash
 pnpm install --frozen-lockfile
 cp .env.example .env
+# Set remote DATABASE_URL, REDIS_URL (and TEST_*/SIM_* URLs if running tests/sim)
 # Fill COOKIE_SECRET, QR_SECRET, INTERNAL_TOKEN (32+ chars) and DEMO_STAFF_CODE (8+ chars)
-docker compose up -d --wait
-pnpm --filter @campus-drop/api exec prisma migrate deploy
+```
+
+**Generate Prisma Client, run migrations, and seed demo data:**
+
+```bash
 pnpm db:generate
-# Keep local localhost:5432 and localhost:6379 URLs in .env
+pnpm --filter @campus-drop/api exec prisma migrate deploy
 pnpm seed:demo
 ```
 
+- If your managed Postgres separates pooled runtime URLs from direct migration URLs, run migrations against the direct URL instead:
+  ```bash
+  DATABASE_URL="<DIRECT_PG_URL>" DEPLOY_CONFIRM=yes pnpm deploy:migrate
+  ```
 - `pnpm seed:demo` runs maintenance to upsert the campus, 3 hubs, date-relative IST meal windows, and Redis slot counters.
 - `pnpm --filter @campus-drop/api db:seed` runs the legacy static fixture seed instead.
 
@@ -66,7 +74,7 @@ pnpm --filter @campus-drop/web dev
 
 Open `http://localhost:5173`.
 
-**Run the production-style local build (single origin, plain Node):**
+**Run the production-style local bundle (single origin, plain Node):**
 
 ```bash
 pnpm vercel:local --seed
@@ -105,7 +113,7 @@ Open `http://127.0.0.1:3080` (or run `pnpm vercel:local --smoke` to also run the
 |---|---|
 | `pnpm sim` | Runs deterministic discrete-event simulation (`--seed 42 --scenario all`) using `campus_drop_sim` / Redis `/3` |
 | `pnpm sim:calibrate` | Sweeps risk threshold grid & hold-extension controls (`calibrate.ts`) |
-| `pnpm impact` | Computes low/base/high impact numbers from [05-impact-model.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/05-impact-model.md) |
+| `pnpm impact` | Computes low/base/high impact numbers from [05-impact-model.md](docs/05-impact-model.md) |
 | `pnpm impact:check` | Verifies `docs/05-impact-model.md` outputs match the committed JSON block |
 | `pnpm impact:test` | Runs Node test runner suite for `scripts/impact-core.test.ts` |
 
@@ -117,7 +125,7 @@ Open `http://127.0.0.1:3080` (or run `pnpm vercel:local --smoke` to also run the
 | `DATABASE_URL="<DIRECT_PG_URL>" DEPLOY_CONFIRM=yes pnpm deploy:migrate` | Runs `prisma migrate deploy` against a cloud DB (refuses `_test`, `_e2e`, `_sim`, `_drift`) |
 | `SMOKE_BASE_URL="https://<app>.vercel.app" SMOKE_STAFF_CODE="<code>" SMOKE_CONFIRM=yes pnpm smoke:remote` | Runs non-destructive live HTTP/WS lifecycle verification (health, SPA, auth cookies, order -> assign -> arrive -> ready -> QR -> scan -> feedback) |
 
-> **Vercel Deployment Note:** Never put production Neon or Upstash (`rediss://...`) credentials into local `.env`. Configure all production variables in **Vercel Dashboard -> Settings -> Environment Variables** per [ENV.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/deploy/ENV.md) and follow [RUNBOOK.md](file:///home/k1shu/Desktop/codes/swiggy-food-for-thoughts/docs/deploy/RUNBOOK.md) (including calling `POST /api/internal/maintenance` once after deploy to create hubs, today's slots, and Redis counters).
+> **Vercel Deployment Note:** Keep production Neon/Upstash credentials separate from dev/test `.env` databases and never commit `.env`. Configure all production variables in **Vercel Dashboard -> Settings -> Environment Variables** per [ENV.md](docs/deploy/ENV.md) and follow [RUNBOOK.md](docs/deploy/RUNBOOK.md) (including calling `POST /api/internal/maintenance` once after deploy to create hubs, today's slots, and Redis counters).
 
 ---
 
@@ -125,9 +133,43 @@ Open `http://127.0.0.1:3080` (or run `pnpm vercel:local --smoke` to also run the
 
 | Purpose | Postgres DB Name | Redis DB Index |
 |---|---|---|
-| Local dev (`api dev`, `vercel:local`) | `campus_drop` | `/0` |
+| Dev (`api dev`, `vercel:local`) | `campus_drop` | `/0` |
 | API Vitest (`TEST_DATABASE_URL`) | `campus_drop_test` | `/1` |
 | Playwright E2E (`E2E_DATABASE_URL`) | `campus_drop_e2e` | `/2` |
 | Simulation (`SIM_DATABASE_URL`) | `campus_drop_sim` | `/3` |
 
-Do not reuse the dev database for automated tests or simulations; `globalSetup` and the harness scripts refuse targets that violate these naming/index guards.
+Do not reuse your dev or production database for automated tests or simulations; `globalSetup` and the harness scripts refuse targets that violate these naming/index guards.
+
+---
+
+## 6. Optional: Local Database Setup with Docker (Manual Development)
+
+Use [docker-compose.yml](docker-compose.yml) only if you want local PostgreSQL (`postgres:17.12-alpine`) and Redis (`redis:7.4.12-alpine`) containers instead of remote databases:
+
+1. **Start local Postgres and Redis:**
+   ```bash
+   docker compose up -d --wait
+   ```
+
+2. **Use the default local connection strings in `.env`** (already populated by `.env.example`):
+   ```env
+   DATABASE_URL=postgresql://campus:campus_dev_only@localhost:5432/campus_drop?schema=public
+   TEST_DATABASE_URL=postgresql://campus:campus_dev_only@localhost:5432/campus_drop_test?schema=public
+   SIM_DATABASE_URL=postgresql://campus:campus_dev_only@localhost:5432/campus_drop_sim?schema=public
+   REDIS_URL=redis://localhost:6379
+   TEST_REDIS_URL=redis://localhost:6379/1
+   SIM_REDIS_URL=redis://localhost:6379/3
+   ```
+
+3. **Generate Prisma Client, migrate, and seed:**
+   ```bash
+   pnpm db:generate
+   pnpm --filter @campus-drop/api exec prisma migrate deploy
+   pnpm seed:demo
+   ```
+
+4. **Stop or reset local containers when finished:**
+   ```bash
+   docker compose down      # Stop containers (keeps pgdata volume)
+   docker compose down -v   # Stop containers and wipe local pgdata volume
+   ```
