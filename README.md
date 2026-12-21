@@ -144,7 +144,7 @@ Do not reuse your dev or production database for automated tests or simulations;
 
 ## 6. Optional: Local Database Setup with Docker (Manual Development)
 
-Use [docker-compose.yml](docker-compose.yml) only if you want local PostgreSQL (`postgres:17.12-alpine`) and Redis (`redis:7.4.12-alpine`) containers instead of remote databases:
+Use [docker-compose.yml](docker-compose.yml) only if you want local PostgreSQL (`postgres:17.12-alpine`) and Redis (`redis:7.4.12-alpine`) containers instead of remote databases: 
 
 1. **Start local Postgres and Redis:**
    ```bash
